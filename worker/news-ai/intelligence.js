@@ -35,6 +35,22 @@ export function canonicalUrl(value) {
  u.hash=''; for(const k of [...u.searchParams.keys()])if(/^(utm_|at_|fbclid$|gclid$)/i.test(k))u.searchParams.delete(k);
  return u.toString();
 }
+// Two labels on one document cannot establish independent corroboration.
+export function hasIndependentOrigins(sources) {
+ const documents=new Map();
+ for(const {url,origin} of sources){
+  if(typeof origin!=='string'||!origin.trim())continue;
+  let key;
+  try{
+   const document=new URL(canonicalUrl(url));
+   key=document.origin+document.pathname;
+  }catch{continue}
+  const group=origin.trim().normalize('NFKC').toLowerCase();
+  if(!documents.has(key))documents.set(key,group);
+  else if(documents.get(key)!==group)documents.set(key,null);
+ }
+ return new Set([...documents.values()].filter(Boolean)).size>=2;
+}
 export const normalized = s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export function exactQuote(quote,text){return typeof quote==='string'&&quote.trim().length>=20&&quote.length<=240&&String(text).toLowerCase().includes(quote.toLowerCase());}
 export function primaryDocument(source,url){
@@ -78,8 +94,12 @@ export function validateIntelligence(x,source,candidates=[]) {
   const official=evidence.some(e=>e.primary&&docs.find(d=>d.id===e.articleId)?.owned_entities?.some(n=>normalized(c.text).includes(normalized(n))));
    assertQuantities(c.text,evidence.map(e=>e.quote).join(' '),'claim');
   // Corroboration requires explicitly established independent provenance, not different domains.
-  const independent=evidence.filter(e=>e.origin&&docs.find(d=>d.id===e.articleId)?.independence_confirmed===true&&!/\b(reuters|associated press|agence france|AFP|syndicated|press release)\b/i.test(docs.find(d=>d.id===e.articleId)?.excerpt||''));
-  const corroborated=new Set(independent.map(e=>e.origin)).size>=2;
+  const independent=evidence.filter(e=>{
+   const d=docs.find(doc=>doc.id===e.articleId);
+   return e.origin&&d?.source_kind==='publisher'&&d.independence_confirmed===true&&
+    !/\b(reuters|associated press|agence france|AFP|syndicated|press release)\b/i.test(d.excerpt||'');
+  });
+  const corroborated=hasIndependentOrigins(independent);
   if(!official&&!corroborated)throw Error('insufficient_independent_evidence: '+c.text.slice(0,110));
   if(c.kind==='confirmed_fact'&&!corroborated)throw Error('primary_claim_must_be_attributed');
   return {...c,evidence,state:official?'primary_document':'corroborated'};

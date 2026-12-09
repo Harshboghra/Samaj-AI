@@ -20,7 +20,7 @@ export function WorldRadar({refresh}:{refresh:number}){
   return()=>c.abort()
  },[refresh,retry])
  return <section className="world-radar" aria-label="વર્લ્ડ રડાર" aria-busy={loading}>
-  <div className="section-title"><h2><Radar size={22} aria-hidden="true"/> વર્લ્ડ રડાર</h2>
+  <div className="section-title"><h1><Radar size={22} aria-hidden="true"/> વર્લ્ડ રડાર</h1>
    <button type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>ફરી તપાસો</button></div>
   <p className="muted">છ વિષયોની છેલ્લી ઉપલબ્ધ પુરાવા આધારિત નોંધ. આ લાઇવ બજારભાવ, જોખમનો સ્કોર કે સંપૂર્ણ વિશ્વની સ્થિતિ નથી.</p>
   {loading&&<p role="status" className="muted">પ્રકાશિત આવૃત્તિઓ તપાસી રહ્યા છીએ…</p>}

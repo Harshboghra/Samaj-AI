@@ -26,8 +26,8 @@ chmod 600 "$dump"
 # Selected-table logical backup, not a full project backup.
 docker exec "$db" pg_dump -U postgres -d postgres -Fc --data-only --no-owner --no-privileges --table=public.news_articles > "$dump"
 [[ -s "$dump" ]]
-# Apply only the two pending migrations in a single transaction.
-sql -1 -f "$root/migrations/20261209072300_news_developing_stories.sql" -f "$root/migrations/20261209072400_news_future_watch.sql"
+# Apply the three pending migrations in a single transaction.
+sql -1 -f "$root/migrations/20261209072300_news_developing_stories.sql" -f "$root/migrations/20261209072400_news_future_watch.sql" -f "$root/migrations/20261209140000_news_independent_evidence.sql"
 [[ "$(snapshot)" == "$before" ]]
 [[ "$(sql -qAtc "set role anon; select count(*) from public.news_articles;")" == 0 ]]
 # Simulate loss of the synthetic fixture and restore the selected table.

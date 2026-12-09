@@ -25,7 +25,7 @@ export function AskSamaj(){
  }
  const clear=()=>{request.current?.abort();setLoading(false);setResult(null);setError(false);setSubmitted('');setQuestion('')}
  return <section className="ask-samaj" aria-label="સમજ AIને પૂછો" aria-busy={loading}>
-  <h2><Search size={22} aria-hidden="true"/> Ask Samaj AI · સમાચાર વિશે પૂછો</h2>
+  <h1><Search size={22} aria-hidden="true"/> Ask Samaj AI · સમાચાર વિશે પૂછો</h1>
   <p className="muted">Beta: પ્રકાશિત ગુજરાતી સારાંશ અને મૂળ પુરાવા શોધવાની સેવા. આ નવો AI જનરેટ કરેલો જવાબ કે લાઇવ વેબ શોધ નથી.</p>
   <form className="search-form ask-form" onSubmit={e=>{e.preventDefault();void run()}}>
    <label className="search"><Search size={19}/><input value={question} onChange={e=>setQuestion(e.target.value)} maxLength={120} disabled={loading} aria-label="સમાચારનો પ્રશ્ન કે વિષય" placeholder="ઉદાહરણ: NVIDIA વિશે શું થયું?"/></label>

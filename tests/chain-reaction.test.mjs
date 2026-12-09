@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chainReactions} from '../src/services/chainReaction.mjs';
 const claim=(i)=>({text:'Fixture claim with retained evidence '+i,kind:'attributed_report'});
-const evidence=(i)=>({claim_index:i,claim_text:claim(i).text,claim_kind:claim(i).kind,quote:claim(i).text,publisher:'Fixture',evidence_url:'https://example.invalid/'+i});
+const evidence=(i)=>({claim_index:i,claim_text:claim(i).text,claim_kind:claim(i).kind,quote:claim(i).text,publisher:'Fixture',source_type:'primary',origin_group:'fixture',checked_at:'2026-01-01T00:00:00Z',evidence_url:'https://example.invalid/'+i});
 const relation=(from='A',to='B',extra={})=>({from,to,kind:'hypothesis',explanation:'Fixture possible relationship only',claims:[0,1],...extra});
 const fixture=()=>({evidence_state:'primary_document',intelligence:{entities:['A','B','C'],claims:[claim(0),claim(1)],relationships:[relation()]},news_claim_evidence:[evidence(0),evidence(1)]});
 test('stored relationship preserves uncertainty and links each distinct claim',()=>{
@@ -31,4 +31,11 @@ test('no inferred transitive connection, unsupported entity or causal label',()=
 test('duplicate stored edges and repeated source links are deduplicated',()=>{
  const a=fixture();a.intelligence.relationships=[relation(),relation()];a.news_claim_evidence.push(evidence(0));
  const rows=chainReactions(a);assert.equal(rows.length,1);assert.equal(rows[0].claims[0].links.length,1);
+});
+
+test('a relationship with a single-source confirmed claim is withheld',()=>{
+ const a=fixture();
+ a.intelligence.claims[0].kind='confirmed_fact';
+ a.news_claim_evidence[0].claim_kind='confirmed_fact';
+ assert.deepEqual(chainReactions(a),[]);
 });

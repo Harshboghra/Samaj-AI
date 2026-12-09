@@ -16,7 +16,7 @@ export function FutureWatch({refresh}:{refresh:number}){
   return()=>c.abort()
  },[refresh,retry])
  return <section className="future-watch" aria-label="આગામી જાહેર ઘટનાઓ" aria-busy={loading}>
-  <div className="section-title"><h2><CalendarDays size={22} aria-hidden="true"/> Future Watch · આગામી ઘટનાઓ</h2>
+  <div className="section-title"><h1><CalendarDays size={22} aria-hidden="true"/> Future Watch · આગામી ઘટનાઓ</h1>
    <button type="button" disabled={loading} onClick={()=>setRetry(v=>v+1)}>ફરી તપાસો</button></div>
   <p className="muted">આગામી 90 દિવસની સ્ત્રોતમાં જાહેર થયેલી, સમીક્ષા કરેલી તારીખો. સમય અથવા પરિણામની આગાહી નથી. કાર્યક્રમની તારીખ બદલાઈ શકે છે.</p>
   {loading?<p role="status" className="muted">જાહેર તારીખો તપાસી રહ્યા છીએ…</p>:rows===null?<p role="status">આગામી ઘટનાઓ હાલ ચકાસી શકાઈ નથી.</p>:!rows.length?<p>હાલ સમીક્ષા કરેલી આગામી તારીખો ઉપલબ્ધ નથી.</p>:<ol className="change-list">

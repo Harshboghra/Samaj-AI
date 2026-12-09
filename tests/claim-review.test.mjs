@@ -29,3 +29,11 @@ test('mixed claims remain separate and attributed claims are not upgraded',()=>{
  a.intelligence.claims.push({text:'Another fixture claim',kind:'confirmed_fact'});
  const r=reviewClaims(a,now);assert.equal(r[0].state,'attributed');assert.equal(r[1].state,'unavailable');
 });
+
+test('one document with different origin labels or one normalized origin cannot corroborate itself',()=>{
+ const first=row({claim_kind:'confirmed_fact',source_type:'independent'});
+ for(const extra of [{origin_group:'another',evidence_url:first.evidence_url+'?utm_source=rss#quote'},
+                      {origin_group:' FIXTURE ',evidence_url:'https://example.invalid/second'}]){
+  assert.equal(reviewClaims(article('confirmed_fact',[first,{...first,...extra}]),now)[0].state,'unavailable');
+ }
+});

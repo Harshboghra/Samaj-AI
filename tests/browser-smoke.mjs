@@ -1,6 +1,9 @@
 // Disposable local browser only. No hosted URLs, accounts or provider credentials.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {spawn,execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -93,9 +96,72 @@ try{
  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  await route('radar','document.querySelector(".world-radar")?.getAttribute("aria-busy")==="false"');
  await fit();
+ // Seed authored evidence only after the real empty-state and denial checks.
+ const sql=input=>execFileSync('docker',['exec','-i','supabase_db_samaj-local','psql','-X','-q','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input,stdio:['pipe','ignore','inherit']});
+ sql("set samaj.test_environment='disposable-browser';\n"+readFileSync(new URL('./browser-fixtures.sql',import.meta.url),'utf8'));
+ await send('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
+ await route('','document.querySelectorAll(".story-card").length===2');
+ await type('main .search input','તાલીમ');
+ await expect(contains('“તાલીમ” માટે પરિણામો')+' && document.activeElement===document.querySelector("main .search input")','search retains keyboard focus');
+ await fit();
+ await click('.card-title');
+ await expect('document.querySelectorAll(".truth-source blockquote").length===2 && document.querySelectorAll(".developing-stories li").length===2','grounded claims and curated timeline');
+ await expect('document.activeElement===document.querySelector("main")','route focus');
+ await expect('!!document.querySelector(".chain-edge") && '+contains('સંભાવના · પુષ્ટિ નથી'),'hypothesis labelled separately');
+ await fit();
+ await route('topic/ai-technology','!!document.querySelector(".topic-changes .change-list a")');
+ await route('radar','!!document.querySelector(".radar-card .change-links") && document.querySelectorAll(".radar-card").length===6');
+ await route('future','document.querySelector(".future-watch .change-links a")?.hostname==="fixture.invalid"');
+ await fit();
+ await route('opportunities','document.querySelectorAll(".opportunity-radar .radar-card").length===2');
+ await evaluate('(()=>{const s=document.querySelector(".opportunity-filter select");s.value="employment";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+ await expect(contains('પૂરતા સંગ્રહિત પુરાવા ધરાવતો સંકેત મળ્યો નથી'),'empty filtered category');
+ await route('ask','!!document.querySelector(".ask-form input")');
+ await type('.ask-form input','તાલીમ');
+ await click('.ask-form button[type=submit]');
+ await expect('document.querySelectorAll(".ask-samaj .radar-card").length===2','retrieval with published evidence');
+ await click('.ask-samaj details summary');
+ await expect('document.querySelector(".ask-samaj details[open] .change-links a")?.hostname==="fixture.invalid"','retrieved evidence source');
+ await fit();
+ await evaluate('location.hash="#/missing-page"');
+ await expect(contains('આ પાનું મળ્યું નથી')+' && !document.querySelector(".story-list")','unrecognized route');
+ await evaluate('history.back()');
+ await expect('!!document.querySelector(".ask-form")','back navigation');
+ // Withdraw only the fixture with the dated claim. An explicit refresh must drop it.
+ await route('future','!!document.querySelector(".future-date")');
+ sql("update public.news_articles set status='draft' where original_url='https://fixture.invalid/document/2'");
+ await click('.future-watch button');
+ await expect(contains('હાલ સમીક્ષા કરેલી આગામી તારીખો ઉપલબ્ધ નથી'),'withdrawn event disappears');
  await send('Page.navigate',{url:origin+'/admin'});
  await expect(contains('Editor Login')+' && !!document.querySelector("input[type=password]")','admin route login only');
+ // A fresh local identity can read the withdrawn draft only after an operator grants membership.
+ const localAuth=createClient('http://127.0.0.1:54321',process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  {auth:{persistSession:false,autoRefreshToken:false}});
+ const email='browser-'+randomUUID()+'@example.org',password=randomBytes(24).toString('hex');
+ const signup=await localAuth.auth.signUp({email,password});
+ assert.equal(signup.error,null);
+ const userId=signup.data.user.id;
+ assert.match(userId,/^[a-f0-9-]{36}$/i);
+ await localAuth.auth.signOut();
+ const login=async()=>{
+  await type('input[type=email]',email);await type('input[type=password]',password);
+  await click('.admin-login button');
+ };
+ await login();
+ await expect(contains('Access restricted'),'ordinary account restricted');
+ await click('header button');
+ await expect(contains('Editor Login'),'ordinary account signed out');
+ sql("insert into public.news_admin_members(user_id) values ('"+userId+"'::uuid)");
+ await login();
+ await expect(contains('Review Queue')+' && !!document.querySelector(".admin-item")','authorized editor sees the test draft');
+ await click('.admin-item');
+ await expect(contains('Review Article #'),'editor can open fixture draft');
+ await fit();
+ await click('header button');
+ await expect(contains('Editor Login')+' && !document.querySelector(".admin-item")','sign-out clears private workspace');
+ console.log('PASS ordinary and editor browser sessions, real draft access and sign-out');
  assert.equal(exceptions.length,0,'Unhandled browser exceptions');
+ console.log('PASS populated local evidence, topic comparison, timeline, calendar retraction, opportunities, Ask, mobile focus and history');
  console.log('PASS Chromium local API navigation, mobile and desktop fit, retry, Ask clear, missing article and editor login');
 }finally{
  ws?.close();chrome.kill();await sleep(500);await rm(profile,{recursive:true,force:true});

@@ -26,6 +26,6 @@ CI uses read-only repository permissions, pinned actions and checkouts without p
 
 The production deployment is a separate operation requiring an approved rollout and rollback plan. Non-main Pages builds are rejected until a separately configured isolated preview is reviewed. CI and feature branches must not receive production credentials. A preview should use its own database, Auth users and Worker; production data and secret values must never be copied into it. Before any production change, verify live RLS and function grants, authentication, published-only read access, scheduling, backups, and the current deployment and rollback path. Do not run destructive commands on production.
 
-## Next product milestone
+## Current release candidate
 
-Build a developing-story model and evidence-backed change timeline in an isolated stack. Keep the existing six topics and evidence/publication gates; introduce new views and migrations with explicit access-control tests. Separate documented facts, attributed claims and possible impacts. Do not fabricate content to populate an empty view.
+All ten development milestones are included in the consolidated candidate. The deployment checklist links each milestone to its acceptance tests. [Release requirements](RELEASE-REQUIREMENTS.md)

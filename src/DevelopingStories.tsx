@@ -1,10 +1,9 @@
 import {useEffect,useState} from 'react'
 import {ExternalLink,GitBranch} from 'lucide-react'
-import {developingStories,type DevelopingStory} from './services/intelligenceApi'
+import {developingStories,safeSource,type DevelopingStory} from './services/intelligenceApi'
 
 const label={anchor:'મૂળ અહેવાલ',follow_up:'આગળનો અહેવાલ',correction:'સુધારો',context:'પૃષ્ઠભૂમિ'}
 const date=(s:string)=>new Date(s).toLocaleString('gu-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST'
-function safeSource(s:string){try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
 export function DevelopingStories({articleId}:{articleId:number}){
  const [result,setResult]=useState<{id:number;state:'ready'|'error';stories:DevelopingStory[]}|null>(null)
  useEffect(()=>{const c=new AbortController()

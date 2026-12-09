@@ -16,7 +16,7 @@ assert.ok((await anon.from('news_ingest_auth').select('id')).error);
 // Exercise the actual PostgREST routes used by the public beta, not only SQL.
 const publicReads=[
  ['news_topic_versions?select=id,topic_slug,version,summary_gu,developments,created_at,change_reason&topic_slug=eq.ai-technology&order=version.desc&limit=2',undefined,[]],
- ['news_articles?select=id,title_gu,description_gu,main_topics,source_published_at,published_at,evidence_state,intelligence,news_claim_evidence!news_claim_evidence_article_id_fkey(claim_index,claim_text,claim_kind,evidence_url,publisher,source_type,quote)&status=eq.published&evidence_state=in.(primary_document,corroborated)&main_topics=ov.%7Bai-technology,companies-jobs,education-skills%7D&order=source_published_at.desc.nullslast,id.desc&limit=30',undefined,[]],
+ ['news_articles?select=id,title_gu,description_gu,main_topics,source_published_at,published_at,evidence_state,intelligence,news_claim_evidence!news_claim_evidence_article_id_fkey(claim_index,claim_text,claim_kind,evidence_url,publisher,source_type,origin_group,checked_at,quote)&status=eq.published&evidence_state=in.(primary_document,corroborated)&main_topics=ov.%7Bai-technology,companies-jobs,education-skills%7D&order=source_published_at.desc.nullslast,id.desc&limit=30',undefined,[]],
  ['rpc/samaj_developing_stories',{p_article:1},[]],
  ['rpc/samaj_future_watch',{},[]],
  ['news_developing_stories?select=anchor_article_id',undefined,[]],

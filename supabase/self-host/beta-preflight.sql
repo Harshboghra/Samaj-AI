@@ -1,4 +1,4 @@
--- Read-only preflight for the two additive beta migrations, BEFORE applying either.
+-- Read-only preflight for the baseline, before applying the release migrations.
 -- Run only on the intended existing Samaj database. Does not access article rows,
 -- secrets, other apps' data, job commands, or modify the database.
 -- Every boolean in the final report must be true; a true report is necessary,

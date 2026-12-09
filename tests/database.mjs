@@ -18,6 +18,7 @@ try{await db.exec(fs.readFileSync(root+'20261029081720_news_intelligence_v11.sql
 await db.exec(fs.readFileSync(root+'20261030104339_news_intelligence_operations.sql','utf8'));
 await db.exec(fs.readFileSync(root+'20261030105804_news_intelligence_search_history.sql','utf8'));
 await db.exec("update news_articles set main_topics=array['countries-trade'],selection_outcome='useful' where original_url like 'https://example.org/archive/%'");
+await db.exec(fs.readFileSync(root+'20261209140000_news_independent_evidence.sql','utf8'));
 console.log('PASS migration and operations');
 assert.equal((await db.query('select count(*)::int n from news_topics')).rows[0].n,6);
 await db.exec('set role anon');await assert.rejects(db.query('select samaj_pipeline_health()'));assert.equal((await db.query("select samaj_search('no-such-entity-zzzx') result")).rows[0].result.total,0);
@@ -234,4 +235,32 @@ console.log('PASS additive story migration on complete schema; no story seeded a
 await db.exec(fs.readFileSync(root+'20261209072400_news_future_watch.sql','utf8'));
 assert.equal((await db.query('select count(*)::int n from news_future_events')).rows[0].n,0);
 console.log('PASS additive empty Future Watch migration on complete schema');
+// Exercise the release migration on the fully upgraded schema with matched, retained quotes.
+await db.exec('begin');
+const retained='Fixture Lab publishes a test report on training methods.';
+const other='Fixture Lab describes a separate part of the test.';
+const documents=[];
+for(const [n,origin] of ['fixture-a','fixture-b'].entries()){
+ const publisher=(await db.query("insert into news_sources(name,source_kind,origin_group,independence_confirmed) values($1,'publisher',$1,true) returning id",[origin])).rows[0].id;
+ const article=(await db.query("insert into news_articles(source_id,original_url,category,title_gu,source_excerpt) values($1,$2,'Global',$3,$4) returning id",
+  [publisher,'https://fixture.invalid/report-'+n,gu,retained+' '+other])).rows[0].id;
+ documents.push(article);
+}
+const subject=documents[0];
+await db.query("update news_articles set evidence_state='corroborated',intelligence=$2 where id=$1",[subject,{conflict:false,claims:[{kind:'confirmed_fact',text:retained}]}]);
+for(const [i,doc] of documents.entries()){
+ await db.query(`insert into news_claim_evidence(article_id,source_article_id,claim_index,claim_text,claim_kind,quote,evidence_url,publisher,origin_group,source_type)
+ values($1,$2,0,$3,'confirmed_fact',$3,$4,$5,$5,'independent')`,[subject,doc,retained,'https://fixture.invalid/report-'+i,i?'fixture-b':'fixture-a']);
+}
+const supported=async()=>(await db.query('select news_internal.evidence_ok(a) ok from news_articles a where id=$1',[subject])).rows[0].ok;
+assert.equal(await supported(),true);
+await db.query("update news_claim_evidence set claim_text=$1 where source_article_id=$2",[other,documents[1]]);
+assert.equal(await supported(),false);
+await db.query("update news_claim_evidence set claim_text=$1,source_type='primary' where source_article_id=$2",[retained,documents[1]]);
+assert.equal(await supported(),false);
+await db.query("update news_claim_evidence set source_type='independent',evidence_url='https://fixture.invalid/report-0?edition=copy' where source_article_id=$1",[documents[1]]);
+await db.query("update news_articles set original_url='https://fixture.invalid/report-0?edition=copy' where id=$1",[documents[1]]);
+assert.equal(await supported(),false);
+await db.exec('rollback');
+console.log('PASS independent documents, mismatched claims, source type and same-document copies');
 await db.close();

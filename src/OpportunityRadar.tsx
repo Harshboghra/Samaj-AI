@@ -18,7 +18,7 @@ export function OpportunityRadar({refresh}:{refresh:number}){
  },[refresh,retry])
  const visible=rows?.filter(row=>filter==='all'||row.category===filter)
  return <section className="opportunity-radar" aria-label="તકોના સંકેતો" aria-busy={loading}>
-  <div className="section-title"><h2><Lightbulb size={22} aria-hidden="true"/> Opportunity Radar · તકોના સંકેતો</h2>
+  <div className="section-title"><h1><Lightbulb size={22} aria-hidden="true"/> Opportunity Radar · તકોના સંકેતો</h1>
    <button type="button" disabled={loading} onClick={()=>setRetry(n=>n+1)}>ફરી તપાસો</button></div>
   <p className="muted">છેલ્લા 30 દિવસના વધુમાં વધુ 30 તાજેતરના યોગ્ય અહેવાલોમાં પુરાવા સાથે ઉલ્લેખિત વિષયો. નોકરી ઉપલબ્ધ હોવાનો દાવો, વ્યક્તિગત રોકાણ સલાહ કે આવકની ખાતરી નથી. ઉલ્લેખ નકારાત્મક બદલાવ વિશે પણ હોઈ શકે છે.</p>
   <label className="opportunity-filter">વિષય પસંદ કરો <select value={filter} onChange={e=>setFilter(e.target.value as OpportunityCategory|'all')}>
