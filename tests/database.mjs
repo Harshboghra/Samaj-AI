@@ -54,10 +54,30 @@ const memberId=(await db.query(`insert into news_articles(source_id,original_url
 values(1,'https://blog.google/story-fixture','Google announces investment','AI & Tech',$1,$2,now()-interval '1 minute',array['ai-technology'],'major','story-fixture','event-story-fixture','pending') returning id`,[gu,primary])).rows[0].id;
 await db.query(`insert into news_claim_evidence(article_id,source_article_id,claim_index,claim_text,claim_kind,quote,evidence_url,publisher,origin_group,source_type)
 values($1,$1,0,$2,'attributed_report',$2,'https://blog.google/story-fixture','Google','google','primary')`,[memberId,primary]);
+// Exact shared evidence is a candidate signal, not proof of the relationship.
+await db.query(`insert into news_claim_evidence(article_id,source_article_id,claim_index,claim_text,claim_kind,quote,evidence_url,publisher,origin_group,source_type)
+values($1,$2,0,$3,'attributed_report',$3,'https://blog.google/test','Google','google','primary')`,[memberId,id,primary]);
 await db.query(`update news_articles set title_gu=$2,description_gu=$2,overview_gu=$2,why_gu=$2,human_impact_gu=$2,outlook_gu=$2,quality_check=$3,intelligence=$4,evidence_state='primary_document',analysis_status='review',analyzed_at=now() where id=$1`,[memberId,gu,{version:'gu-evidence-v3',passed:true,grounded:true,gujaratiAccurate:true,conditionalImpacts:true},intelligence]);
 await db.query("update news_articles set publication_mode='automatic',verification_status='official',status='published',published_at=now(),auto_checked_at=now() where id=$1",[memberId]);
+const candidates=async article=>(await db.query('select samaj_story_candidates($1,10) x',[article])).rows[0].x;
+const suggested=await candidates(memberId);
+assert.equal(suggested.length,1);
+assert.equal(suggested[0].anchor_article_id,Number(id));
+assert.equal(suggested[0].source_article_id,Number(id));
+assert.equal(suggested[0].reason,'shared_exact_claim_source');
+assert.deepEqual(await candidates(id),[]);
+assert.deepEqual(await candidates(0),[]);
+assert.equal((await db.query('select count(*)::int n from news_story_members')).rows[0].n,0);
+for(const role of ['anon','authenticated']){
+ assert.equal((await db.query("select has_function_privilege($1,'public.samaj_story_candidates(bigint,integer)','execute') x",[role])).rows[0].x,false);
+}
+await db.exec('set role service_role');
+assert.equal((await candidates(memberId)).length,1);
+await db.exec('reset role');
+console.log('PASS private exact-evidence suggestions, no automatic membership or public access');
 await db.query('insert into news_developing_stories(anchor_article_id,anchor_claim_index,anchor_source_article_id) values($1,0,$1)',[id]);
 await db.query("insert into news_story_members values($1,$2,0,$2,'follow_up')",[id,memberId]);
+assert.deepEqual(await candidates(memberId),[]);
 const story=async article=>(await db.query('select samaj_developing_stories($1) x',[article])).rows[0].x;
 await db.exec('set role anon');
 assert.deepEqual(await story(id),[]);
@@ -77,6 +97,7 @@ for(const role of ['anon','authenticated']){
  await db.exec('reset role');
 }
 await db.query("update news_articles set status='draft' where id=$1",[memberId]);
+assert.deepEqual(await candidates(memberId),[]);
 await db.exec('set role anon');assert.deepEqual(await story(memberId),[]);
 assert.equal((await story(id))[0].entries.length,1);await db.exec('reset role');
 await db.query("update news_articles set status='draft' where id=$1",[id]);

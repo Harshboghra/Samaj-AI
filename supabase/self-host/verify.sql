@@ -19,7 +19,10 @@ begin
   end if;
   if has_table_privilege('anon','public.news_developing_stories','insert')
      or has_table_privilege('authenticated','public.news_story_members','update')
-     or not has_function_privilege('anon','public.samaj_developing_stories(bigint)','execute') then
+     or not has_function_privilege('anon','public.samaj_developing_stories(bigint)','execute')
+     or has_function_privilege('anon','public.samaj_story_candidates(bigint,integer)','execute')
+     or has_function_privilege('authenticated','public.samaj_story_candidates(bigint,integer)','execute')
+     or not has_function_privilege('service_role','public.samaj_story_candidates(bigint,integer)','execute') then
     raise exception 'Developing story privileges are incorrect';
   end if;
   if exists (
