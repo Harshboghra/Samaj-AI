@@ -30,3 +30,6 @@ export const radarVersions=(slug:string,signal?:AbortSignal)=>api<Overview[]>(`n
 
 export type FutureEvent={article_id:number;event_date:string;title_gu:string;main_topics:string[];source_published_at:string;publisher:string;evidence_url:string;claim_text:string}
 export const futureWatch=(signal?:AbortSignal)=>api<FutureEvent[]>('rpc/samaj_future_watch',signal,{})
+
+// Bounded public read; the existing article/evidence RLS remains the authority.
+export const opportunityArticles=(signal?:AbortSignal)=>api<Article[]>('news_articles?select=id,title_gu,description_gu,main_topics,source_published_at,published_at,evidence_state,intelligence,news_claim_evidence!news_claim_evidence_article_id_fkey(claim_index,claim_text,claim_kind,evidence_url,publisher,source_type,quote)&status=eq.published&evidence_state=in.(primary_document,corroborated)&main_topics=ov.%7Bai-technology,companies-jobs,education-skills%7D&order=source_published_at.desc.nullslast,id.desc&limit=30',signal)
