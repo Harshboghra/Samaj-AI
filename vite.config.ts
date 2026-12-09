@@ -1,11 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// The linked Pages project supplies its production Supabase URL to this branch.
-if (process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'oss/gpl-3.0-preparation') {
-  throw new Error('Pages builds are disabled for the private release preparation branch')
-}
+import { validateBrowserEnv, validatePagesBranch } from './scripts/browser-env.mjs'
 
 function distributionNotices(): Plugin {
   const license = readFileSync(new URL('./LICENSE', import.meta.url), 'utf8')
@@ -33,7 +30,11 @@ function distributionNotices(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), distributionNotices()],
-  server: { allowedHosts: ['terminal.local'] },
+export default defineConfig(({ mode }) => {
+  validatePagesBranch(process.env)
+  validateBrowserEnv(loadEnv(mode, process.cwd(), 'VITE_'))
+  return {
+    plugins: [react(), distributionNotices()],
+    server: { allowedHosts: ['terminal.local'] },
+  }
 })

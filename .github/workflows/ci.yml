@@ -15,21 +15,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  source-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify public source before installing dependencies
+        run: |
+          python3 -B scripts/test_release_guard.py
+          python3 -B scripts/check_public_tree.py
+
   verify:
+    needs: source-safety
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Audit locked npm dependencies
+        run: npm audit --audit-level=high
 
       - name: Run unit tests
         run: npm test
@@ -49,6 +67,11 @@ jobs:
           deno check --frozen index.ts
           deno test --frozen parse-feed_test.ts
 
+      - name: Audit locked Edge dependencies
+        run: |
+          (cd supabase/functions/samaj-news-analyze && deno audit --lock=deno.lock)
+          (cd supabase/functions/samaj-news-ingest && deno audit --lock=deno.lock)
+
       - name: Check TypeScript
         run: npm run typecheck
 
@@ -62,11 +85,14 @@ jobs:
         run: npm run build:release
 
   local-backend:
+    needs: source-safety
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
@@ -90,13 +116,14 @@ jobs:
           node tests/local-auth.mjs
 
   clean-source:
+    needs: source-safety
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm

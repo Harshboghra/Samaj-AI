@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from release_guard import verify_export, safe_path
+from check_public_tree import public_issues
 
 
 class GuardTest(unittest.TestCase):
@@ -31,6 +32,15 @@ class GuardTest(unittest.TestCase):
     def test_explicit_private_exclusion(self):
         self.commit({'app.js': b'export const ready = true;', 'private.md': b'internal report'})
         self.assertEqual(verify_export(self.repo, 'HEAD', self.manifest), [])
+
+    def test_public_tree_rejects_even_explicitly_excluded_private_path(self):
+        self.commit({'app.js': b'ok', 'private.md': b'internal'})
+        self.assertEqual(public_issues(self.repo, 'HEAD', self.manifest),
+                         [('private.md', 'private_path_tracked')])
+
+    def test_public_tree_accepts_only_reviewed_files(self):
+        self.commit({'app.js': b'ok'})
+        self.assertEqual(public_issues(self.repo, 'HEAD', self.manifest), [])
 
     def test_new_file_is_not_implicitly_included(self):
         self.commit({'app.js': b'ok', 'private.md': b'internal', 'new.txt': b'unknown'})
