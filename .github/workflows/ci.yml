@@ -119,6 +119,20 @@ jobs:
           SAMAJ_LOCAL_ANON_KEY=$(supabase status --workdir "$RUNNER_TEMP/samaj" -o json | jq -er '.ANON_KEY // .PUBLISHABLE_KEY')
           export SAMAJ_LOCAL_ANON_KEY
           node tests/local-auth.mjs
+      - name: Test local frontend in Chromium
+        run: |
+          export VITE_SUPABASE_URL=http://127.0.0.1:54321
+          export VITE_SUPABASE_PUBLISHABLE_KEY=$(supabase status --workdir "$RUNNER_TEMP/samaj" -o json | jq -er '.ANON_KEY // .PUBLISHABLE_KEY')
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/samaj-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
+          node --experimental-websocket tests/browser-smoke.mjs
 
   clean-source:
     needs: source-safety

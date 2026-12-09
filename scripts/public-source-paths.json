@@ -128,6 +128,7 @@
     "supabase/self-host/verify.sql",
     "tests/ask-samaj.test.mjs",
     "tests/browser-env.test.mjs",
+    "tests/browser-smoke.mjs",
     "tests/chain-reaction.test.mjs",
     "tests/claim-review.test.mjs",
     "tests/database.mjs",
