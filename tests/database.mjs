@@ -45,7 +45,46 @@ await db.exec("insert into news_subtopics(topic_slug,slug,name_gu,summary_gu) se
 await db.query('select news_internal.refresh_topics()');assert.equal((await db.query("select count(*)::int n from news_subtopics where state='merged'")).rows[0].n,1);console.log('PASS identical evidence-backed group merge');
 
 await db.exec('set role anon');assert.equal((await db.query("select samaj_search('Google') result")).rows[0].result.total,1);assert.equal((await db.query('select count(*)::int n from news_claim_evidence')).rows[0].n,1);assert.equal((await db.query("select count(*)::int n from news_subtopics where state='active'")).rows[0].n,1);console.log('PASS published search and related RLS');
-await db.exec('reset role');await db.query("update news_articles set status='draft' where id=$1",[id]);await db.exec('set role anon');assert.equal((await db.query('select count(*)::int n from news_topic_versions')).rows[0].n,0);assert.equal((await db.query('select count(*)::int n from news_claim_evidence')).rows[0].n,0);console.log('PASS retraction hides dependent evidence and overview');
+await db.exec('reset role');
+// Exercise story membership against actual publication and evidence policies, then
+// roll back fixture rows and the early migration before the remaining legacy tests.
+await db.exec('begin');
+await db.exec(fs.readFileSync(root+'20261209072300_news_developing_stories.sql','utf8'));
+const memberId=(await db.query(`insert into news_articles(source_id,original_url,original_title,category,title_gu,source_excerpt,source_published_at,main_topics,selection_outcome,content_fingerprint,event_key,evidence_state)
+values(1,'https://blog.google/story-fixture','Google announces investment','AI & Tech',$1,$2,now()-interval '1 minute',array['ai-technology'],'major','story-fixture','event-story-fixture','pending') returning id`,[gu,primary])).rows[0].id;
+await db.query(`insert into news_claim_evidence(article_id,source_article_id,claim_index,claim_text,claim_kind,quote,evidence_url,publisher,origin_group,source_type)
+values($1,$1,0,$2,'attributed_report',$2,'https://blog.google/story-fixture','Google','google','primary')`,[memberId,primary]);
+await db.query(`update news_articles set title_gu=$2,description_gu=$2,overview_gu=$2,why_gu=$2,human_impact_gu=$2,outlook_gu=$2,quality_check=$3,intelligence=$4,evidence_state='primary_document',analysis_status='review',analyzed_at=now() where id=$1`,[memberId,gu,{version:'gu-evidence-v3',passed:true,grounded:true,gujaratiAccurate:true,conditionalImpacts:true},intelligence]);
+await db.query("update news_articles set publication_mode='automatic',verification_status='official',status='published',published_at=now(),auto_checked_at=now() where id=$1",[memberId]);
+await db.query('insert into news_developing_stories(anchor_article_id,anchor_claim_index,anchor_source_article_id) values($1,0,$1)',[id]);
+await db.query("insert into news_story_members values($1,$2,0,$2,'follow_up')",[id,memberId]);
+const story=async article=>(await db.query('select samaj_developing_stories($1) x',[article])).rows[0].x;
+await db.exec('set role anon');
+assert.deepEqual(await story(id),[]);
+assert.equal((await db.query('select count(*)::int n from news_story_members')).rows[0].n,0);
+await db.exec('reset role');
+await db.query("update news_developing_stories set state='published' where anchor_article_id=$1",[id]);
+for(const role of ['anon','authenticated']){
+ await db.exec('set role '+role);
+ const result=await story(memberId);
+ assert.equal(result.length,1);assert.equal(result[0].anchor_article_id,Number(id));
+ assert.equal(result[0].entries.length,2);
+ assert.equal(result[0].entries.find(x=>x.article_id===Number(memberId)).relation_kind,'follow_up');
+ assert.equal(result[0].entries.find(x=>x.article_id===Number(memberId)).publisher,'Google');
+ assert.deepEqual(await story(0),[]);
+ assert.equal((await db.query("select has_table_privilege(current_user,'public.news_story_members','insert') x")).rows[0].x,false);
+ assert.equal((await db.query("select has_table_privilege(current_user,'public.news_developing_stories','update') x")).rows[0].x,false);
+ await db.exec('reset role');
+}
+await db.query("update news_articles set status='draft' where id=$1",[memberId]);
+await db.exec('set role anon');assert.deepEqual(await story(memberId),[]);
+assert.equal((await story(id))[0].entries.length,1);await db.exec('reset role');
+await db.query("update news_articles set status='draft' where id=$1",[id]);
+await db.exec('set role anon');assert.deepEqual(await story(id),[]);
+assert.equal((await db.query('select count(*)::int n from news_developing_stories')).rows[0].n,0);
+await db.exec('reset role');await db.exec('rollback');
+console.log('PASS curated stories, draft isolation, public read-only permissions, member and anchor retraction');
+await db.query("update news_articles set status='draft' where id=$1",[id]);await db.exec('set role anon');assert.equal((await db.query('select count(*)::int n from news_topic_versions')).rows[0].n,0);assert.equal((await db.query('select count(*)::int n from news_claim_evidence')).rows[0].n,0);console.log('PASS retraction hides dependent evidence and overview');
 
 
 await db.exec('reset role');
@@ -136,4 +175,8 @@ const editions=(await db.query('select count(*)::int n from news_editions')).row
 await db.exec("update test_clock set t=t+interval '1 day'");await db.query('select samaj_publish_ready()');
 assert.equal((await db.query('select count(*)::int n from news_editions')).rows[0].n,editions);
 console.log('PASS 06:59 hold, 07:00 IST release, idempotence, no empty edition');
+await db.exec(fs.readFileSync(root+'20261209072300_news_developing_stories.sql','utf8'));
+assert.equal((await db.query("select count(*)::int n from news_developing_stories")).rows[0].n,0);
+assert.equal((await db.query("select pg_get_functiondef('news_internal.evidence_ok(public.news_articles)'::regprocedure) d")).rows[0].d,originalGuard);
+console.log('PASS additive story migration on complete schema; no story seeded and evidence gate unchanged');
 await db.close();
