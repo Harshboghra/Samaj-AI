@@ -21,3 +21,7 @@ The public source branches and their CI results are not a production deployment.
 - Do not delete the legacy repository or change its visibility as part of this rollout.
 
 No date or availability guarantee is implied; gates, review and owner authorization determine readiness.
+
+## Additional feature acceptance
+
+The later draft features may be included only after their exact combined commit passes CI and staging acceptance. Verify Future Watch and curated stories on reviewed published records, withdrawn records, and empty databases. Verify Opportunity Radar, Truth vs Claim and the retrieval-only Ask page using public data, failure and no-match states. Do not represent Ask as generative question answering. Before enabling any future AI Q&A endpoint, require a separate security, privacy, grounding and cost review.
