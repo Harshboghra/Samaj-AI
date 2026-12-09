@@ -40,6 +40,7 @@
     "scripts/release_guard.py",
     "scripts/test_rehearse_source.py",
     "scripts/test_release_guard.py",
+    "scripts/verify-pages-release.py",
     "src/Admin.tsx",
     "src/App.tsx",
     "src/AskSamaj.tsx",

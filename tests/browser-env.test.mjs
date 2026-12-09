@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateBrowserEnv, validatePagesBranch } from '../scripts/browser-env.mjs';
+import { validateBrowserEnv, validatePagesBranch, validateReleaseTarget } from '../scripts/browser-env.mjs';
 
 const url = 'https://supabase.example.invalid';
 const publishable = 'sb_publishable_' + 'fixture'.repeat(4);
@@ -37,4 +37,19 @@ test('only main can build on Pages until preview isolation is established', () =
   for (const branch of [undefined, 'feature/story', 'security/foundation', 'oss/preparation']) {
     assert.throws(() => validatePagesBranch({CF_PAGES:'1',CF_PAGES_BRANCH:branch}), /Non-main/);
   }
+});
+
+test('targeted release packaging requires explicitly separate staging and production origins', () => {
+  const prod = 'https://production.example.invalid';
+  const staging = {SAMAJ_RELEASE_TARGET:'staging',SAMAJ_RELEASE_BUILD:'1',SAMAJ_EXPECTED_SUPABASE_ORIGIN:url,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:prod};
+  assert.doesNotThrow(() => validateReleaseTarget({},{}));
+  assert.doesNotThrow(() => validateReleaseTarget(staging,env()));
+  assert.doesNotThrow(() => validateReleaseTarget({...staging,SAMAJ_RELEASE_TARGET:'production',SAMAJ_EXPECTED_SUPABASE_ORIGIN:prod},env(publishable,prod)));
+  for (const bad of [{...staging,SAMAJ_RELEASE_BUILD:'0'},{...staging,CF_PAGES:'1'},
+    {...staging,SAMAJ_RELEASE_TARGET:'unknown'},{...staging,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:url},
+    {...staging,SAMAJ_EXPECTED_SUPABASE_ORIGIN:prod},{...staging,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:undefined}]) {
+    assert.throws(() => validateReleaseTarget(bad,env()));
+  }
+  assert.throws(() => validateReleaseTarget(staging,env(publishable,prod)));
+  assert.throws(() => validateReleaseTarget(staging,{VITE_SUPABASE_URL:url}));
 });
