@@ -27,3 +27,6 @@ export const developingStories=(articleId:number,signal?:AbortSignal)=>api<Devel
 
 // Radar needs only the two most recent visible snapshots for each fixed topic.
 export const radarVersions=(slug:string,signal?:AbortSignal)=>api<Overview[]>(`news_topic_versions?select=id,topic_slug,version,summary_gu,developments,created_at,change_reason&topic_slug=eq.${encodeURIComponent(slug)}&order=version.desc&limit=2`,signal)
+
+export type FutureEvent={article_id:number;event_date:string;title_gu:string;main_topics:string[];source_published_at:string;publisher:string;evidence_url:string;claim_text:string}
+export const futureWatch=(signal?:AbortSignal)=>api<FutureEvent[]>('rpc/samaj_future_watch',signal,{})

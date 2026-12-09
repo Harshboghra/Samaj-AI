@@ -25,6 +25,11 @@ begin
      or not has_function_privilege('service_role','public.samaj_story_candidates(bigint,integer)','execute') then
     raise exception 'Developing story privileges are incorrect';
   end if;
+  if has_table_privilege('anon','public.news_future_events','insert')
+     or has_table_privilege('authenticated','public.news_future_events','update')
+     or not has_function_privilege('anon','public.samaj_future_watch()','execute') then
+    raise exception 'Future Watch privileges are incorrect';
+  end if;
   if exists (
     select * from (values
       ('samaj-news-collect-0545-ist','2,17,32,47 * * * *'),
@@ -49,6 +54,7 @@ select count(*) as public_topics from public.news_topics;
 select count(*) as public_articles from public.news_articles;
 select public.samaj_search('') is not null as public_search;
 select public.samaj_developing_stories(0)='[]'::jsonb as empty_story;
+select public.samaj_future_watch()='[]'::jsonb as empty_future_watch;
 reset role;
 select public.samaj_publish_ready();
 rollback;

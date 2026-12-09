@@ -49,6 +49,7 @@ alter policy news_articles_public_editorial on public.news_articles rename to ne
 \ir ../migrations/20261108120105_news_claim_only_generation.sql
 \ir ../migrations/20261108121005_news_validated_analysis_health.sql
 \ir ../migrations/20261209072300_news_developing_stories.sql
+\ir ../migrations/20261209072400_news_future_watch.sql
 
 -- Restore the intended UTC publication checks in a fresh installation.
 -- The historical schedule migrations assumed these jobs had been provisioned separately.

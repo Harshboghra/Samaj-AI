@@ -15,7 +15,7 @@ docker exec supabase_db_samaj-local psql -X -U postgres -d postgres -f /tmp/sama
 docker exec supabase_db_samaj-local psql -X -U postgres -d postgres -f /tmp/samaj-source/self-host/verify.sql
 ```
 
-The bootstrap applies the 32 historical migrations and the additive developing-story migration in their original introduction order, including same-day migrations with duplicate version numbers. It checks for an existing Samaj installation, holds a transaction lock and commits once. It supplies the fresh-install policy transition and both publication schedules. PostgreSQL needs the Supabase Auth schema and roles, pgcrypto, Vault, pg_cron and pg_net. Use this entry point only on a dedicated empty instance. Keep the historical directory out of the CLI migration discovery path for this setup. A second bootstrap on an initialized database aborts.
+The bootstrap applies the 32 historical migrations and the additive developing-story and Future Watch migrations in their original introduction order, including same-day migrations with duplicate version numbers. It checks for an existing Samaj installation, holds a transaction lock and commits once. It supplies the fresh-install policy transition and both publication schedules. PostgreSQL needs the Supabase Auth schema and roles, pgcrypto, Vault, pg_cron and pg_net. Use this entry point only on a dedicated empty instance. Keep the historical directory out of the CLI migration discovery path for this setup. A second bootstrap on an initialized database aborts.
 
 ## Frontend and authentication
 
