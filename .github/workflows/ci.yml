@@ -105,11 +105,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/samaj/supabase"
           cp supabase/self-host/config.json "$RUNNER_TEMP/samaj/supabase/config.json"
           supabase start --workdir "$RUNNER_TEMP/samaj" --exclude realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/local-start.log" 2>&1
-      - name: Verify fresh database, schedules and local authentication
+      - name: Rehearse baseline migration and synthetic backup recovery
         run: |
           docker exec supabase_db_samaj-local mkdir -p /tmp/samaj-source
           docker cp supabase/. supabase_db_samaj-local:/tmp/samaj-source/
-          docker exec supabase_db_samaj-local psql -X -U postgres -f /tmp/samaj-source/self-host/bootstrap.sql
+          docker exec supabase_db_samaj-local psql -X -U postgres -v SAMAJ_BASELINE_ONLY=1 -f /tmp/samaj-source/self-host/bootstrap.sql
+          bash scripts/rehearse-beta-recovery.sh
+      - name: Verify upgraded database, schedules and local authentication
+        run: |
           docker exec supabase_db_samaj-local psql -X -U postgres -f /tmp/samaj-source/self-host/verify.sql
           SAMAJ_LOCAL_ANON_KEY=$(supabase status --workdir "$RUNNER_TEMP/samaj" -o json | jq -er '.ANON_KEY // .PUBLISHABLE_KEY')
           export SAMAJ_LOCAL_ANON_KEY
