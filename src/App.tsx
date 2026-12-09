@@ -7,6 +7,7 @@ import { WorldRadar } from './WorldRadar'
 import { ChainReaction } from './ChainReaction'
 import { FutureWatch } from './FutureWatch'
 import { OpportunityRadar } from './OpportunityRadar'
+import { TruthVsClaim } from './TruthVsClaim'
 import type {Article,Topic,Subtopic,Overview,SearchResult} from './services/intelligenceApi'
 const label:Record<string,string>={legacy_attributed:'જૂનો લેખ · એક સ્ત્રોતનો અહેવાલ',primary_document:'સત્તાવાર સ્ત્રોતનો અહેવાલ',corroborated:'સ્વતંત્ર સ્ત્રોતો સાથે પુષ્ટિ',analysis:'વિશ્લેષણ',hypothesis:'સંભાવના',attributed_report:'સ્ત્રોતનો અહેવાલ',confirmed_fact:'પુષ્ટિ થયેલી હકીકત'}
 const date=(s:string)=>s?new Date(s).toLocaleString('gu-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST':'તારીખ ઉપલબ્ધ નથી'
@@ -54,7 +55,7 @@ export default function App(){
  <details className="deep-analysis" open={current.selection_outcome==='major'}><summary>વિગતવાર સમજ અને શક્ય અસરો</summary>{[['આવું કેમ બન્યું?','ઉપલબ્ધ કારણો અને પૃષ્ઠભૂમિ',current.why_gu],['ભારત પર શું અસર થઈ શકે?','પુરાવા મુજબની શક્ય અસરો',indiaImpact],['આગળ શું ધ્યાનમાં રાખવું?','આગામી માહિતી અને અનિશ્ચિતતા',current.outlook_gu]].map(([h,l,p])=><section className="explain-block" key={h}><div><span className="eyebrow">{l}</span><h2>{h}</h2><p>{p||'આ મુદ્દે પૂરતી વિશ્વસનીય માહિતી ઉપલબ્ધ નથી.'}</p></div></section>)}
  <ChainReaction article={current}/>
  </details>
- <section className="sources"><h2>સ્રોત અને ચકાસણી</h2><p className="muted">મૂળ જાહેર લખાણ પરથી Samaj AI દ્વારા તૈયાર કરાયેલ ગુજરાતી સારાંશ અને વિશ્લેષણ. આ સ્રોતનું અધિકૃત ભાષાંતર નથી; મૂળ લખાણ માટે નીચેની લિંક્સ જુઓ.</p>{current.original_title&&<p className="original-title" lang="en">{current.original_title}</p>}{current.news_claim_evidence?.length?current.news_claim_evidence.map(e=><div key={e.id}><span className="eyebrow">દાવો {e.claim_index+1} · {label[e.claim_kind]}</span><p lang="en">{e.claim_text}</p>{e.quote&&<blockquote lang="en">{e.quote}</blockquote>}<small>ચકાસણી: {date(e.checked_at)}</small><a href={safeLink(e.evidence_url)} target="_blank" rel="noopener noreferrer">{e.publisher} <ExternalLink size={13}/></a>{safeLink(e.evidence_url).startsWith('https://www.gov.uk/')&&<small>Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener noreferrer">Open Government Licence v3.0</a>.</small>}{safeLink(e.evidence_url).startsWith('https://ec.europa.eu/commission/presscorner/')&&<small>© European Union · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · ગુજરાતી સારાંશ: Samaj AI</small>}</div>):<p>મૂળ સમાચારની લિંક ઉપર આપેલી છે. સ્વતંત્ર corroboration નોંધાયેલ નથી.</p>}</section>
+ <TruthVsClaim article={current}/>
  <DevelopingStories articleId={current.id}/>
  {related.length>0&&<section><h2>પહેલાં શું થયું? સંબંધિત સમાચાર</h2><p className="muted">દરેક અહેવાલ તેની મૂળ તારીખ પ્રમાણે વાંચો. જૂની માહિતી હાલની સ્થિતિનો પુરાવો નથી.</p><Cards articles={related} topics={topics}/></section>}
  </article>:<Empty>આ લેખ ઉપલબ્ધ નથી અથવા પ્રકાશનમાંથી પાછો ખેંચાયો છે.</Empty>:<>

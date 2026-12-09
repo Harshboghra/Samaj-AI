@@ -1,6 +1,6 @@
 export type Topic={slug:string;name_gu:string;name_en:string;position:number}
 export type Article={id:number;title_gu:string;description_gu:string;main_topics:string[];selection_outcome:string;importance_score:number;source_published_at:string;published_at:string;verification_status:string;evidence_state:string;original_url:string;original_title?:string;overview_gu?:string;why_gu?:string;human_impact_gu?:string;outlook_gu?:string;intelligence?:{entities:string[];claims:{text:string;kind:string}[];change:string;relationships:{from:string;to:string;kind:string;explanation:string;claims:number[]}[]};news_claim_evidence?:Evidence[];news_sources?:{name:string}}
-export type Evidence={id:number;claim_index:number;claim_text:string;claim_kind:string;evidence_url:string;publisher:string;source_type:string;checked_at:string;quote:string}
+export type Evidence={id:number;claim_index:number;claim_text:string;claim_kind:string;evidence_url:string;publisher:string;source_type:string;origin_group:string;checked_at:string;quote:string}
 export type Subtopic={id:number;slug:string;topic_slug:string;name_gu:string;summary_gu:string;state:string;updated_at:string}
 export type Overview={id:number;topic_slug:string;version:number;summary_gu:string;developments:{article_id:number;summary:string;source_url:string;source_date:string;kind:string;change:string}[];created_at:string;change_reason:string}
 export type SearchResult={articles:Article[];total:number;subtopics:Subtopic[]}
