@@ -24,3 +24,6 @@ export async function updateStatus(signal?:AbortSignal){return (await api<Update
 export type StoryEntry={article_id:number;title_gu:string;description_gu:string;source_date:string;relation_kind:'anchor'|'follow_up'|'correction'|'context';evidence_state:string;evidence_url:string;publisher:string}
 export type DevelopingStory={anchor_article_id:number;title_gu:string;entries:StoryEntry[]}
 export const developingStories=(articleId:number,signal?:AbortSignal)=>api<DevelopingStory[]>('rpc/samaj_developing_stories',signal,{p_article:articleId})
+
+// Radar needs only the two most recent visible snapshots for each fixed topic.
+export const radarVersions=(slug:string,signal?:AbortSignal)=>api<Overview[]>(`news_topic_versions?select=id,topic_slug,version,summary_gu,developments,created_at,change_reason&topic_slug=eq.${encodeURIComponent(slug)}&order=version.desc&limit=2`,signal)
