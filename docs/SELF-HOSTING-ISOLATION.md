@@ -38,6 +38,8 @@ npx --yes --package=workerd@1.20261203.1 workerd serve worker/news-ai/local.capn
 
 The local Worker listens on 127.0.0.1:8787 with outbound access disabled. It reads `NEWS_ANALYZE_TOKEN` from the process environment. Use the local Vault-generated trigger token for the Worker when connecting the components. Transfer it directly through your secret store. The Worker answers GET with 405 and POST without a valid token with 401. The local configuration makes no hosted AI calls. The code uses a Cloudflare Workers AI binding named `AI` for real inference. An operator who later enables inference must configure that binding on their own dedicated Worker and supply its HTTPS URL as `NEWS_ANALYZE_URL`.
 
+The feed collector accepts HTTPS feeds from the operator's source catalog. Each redirect must stay on the configured feed origin or an HTTPS host explicitly approved for that source. Review the source's identity and rights before adding a redirect destination. The deadline covers the entire redirect chain.
+
 The Supabase runtime supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the two Edge Functions. Each checks the custom `x-ingest-token` against a hash in the database before doing work. The gateway setting `verify_jwt: false` applies only to these two endpoints. The authenticated analysis function forwards the trigger token to the configured Worker and rejects redirects. Configure `NEWS_ANALYZE_URL` in the Edge environment with a trusted HTTPS endpoint. For a fully local transport test use HTTPS endpoints resolvable and trusted inside the database and Edge containers. Their loopback addresses refer to those containers.
 
 ## Scheduling and tests

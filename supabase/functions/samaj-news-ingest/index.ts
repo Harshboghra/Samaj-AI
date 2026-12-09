@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import {mapLimit,sourceDate,feedText} from "../_shared/pipeline.js";
 import {selection,canonicalUrl} from "../_shared/intelligence.js";
-import {fetchPrimaryExcerpt} from "../_shared/primary-document.js";
+import {fetchCatalogFeed,fetchPrimaryExcerpt} from "../_shared/primary-document.js";
 import {parseFeedEntries} from "./parse-feed.ts";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const trim=feedText;
@@ -30,11 +30,7 @@ Deno.serve(async req=>{
   await mapLimit((sources||[]).filter(s=>!s.last_checked_at||Date.parse(s.last_checked_at)<Date.now()-(s.poll_minutes||30)*60000),3,async(source:any)=>{
    checked++;
    try{
-    const feedUrl=new URL(source.feed_url);
-    if(feedUrl.protocol!=="https:")throw new Error("https_required");
-    const signal=AbortSignal.timeout(9000);
-    let response:Response;
-    response=await fetch(feedUrl.toString(),{signal,headers:{"user-agent":"SamajAI-NewsReader/1.0","accept":"application/rss+xml, application/atom+xml, application/xml, text/xml","accept-encoding":"identity"}});
+    const response=await fetchCatalogFeed(source.feed_url,source.allowed_hosts);
     if(!response.ok)throw new Error("feed_http_"+response.status);
     const reader=response.body?.getReader();if(!reader)throw Error("empty_feed");
     const chunks:Uint8Array[]=[];let size=0;
