@@ -74,3 +74,7 @@ A private service-role RPC suggests older published articles for a selected publ
 ## World Radar
 
 The radar route reads at most two visible topic snapshots for each of the six fixed topics through existing RLS-protected APIs. It shows the latest retained evidence note and its original source time, the snapshot creation time, and the count of added/revised notes only when consecutive snapshots are comparable. Snapshots older than 48 hours are labeled by age, not interpreted as a broken collector or unchanged world. Empty, invalid and unavailable data are distinct states. Per-topic errors remain isolated and old radar content is cleared during refresh rather than displayed after a failed retrieval. No new AI calls, source scraping, database migration or numerical risk ranking are introduced. The radar is not comprehensive global coverage or a live market feed.
+
+## News Chain Reaction
+
+The article page presents only existing stored relationship records for primary-document or corroborated published articles. Each displayed edge must use known entities, an allowed relationship kind and at least two distinct claim indices, each with matching stored evidence and a safe HTTPS source link. Analysis and hypotheses are labeled separately from attributed reporting. No transitive edge, causal conclusion, predicted price, generated news or new inference is introduced. This is a presentation-time consistency guard, not independent validation of causal claims or a replacement for the publication gate.
