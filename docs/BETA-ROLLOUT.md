@@ -25,3 +25,7 @@ No date or availability guarantee is implied; gates, review and owner authorizat
 ## Additional feature acceptance
 
 The later draft features may be included only after their exact combined commit passes CI and staging acceptance. Verify Future Watch and curated stories on reviewed published records, withdrawn records, and empty databases. Verify Opportunity Radar, Truth vs Claim and the retrieval-only Ask page using public data, failure and no-match states. Do not represent Ask as generative question answering. Before enabling any future AI Q&A endpoint, require a separate security, privacy, grounding and cost review.
+
+## Integration audit checkpoint
+
+The combined feature branch has a passing CI receipt before the audit changes. The next audit commit must pass again. Local REST smoke checks cover the exact Radar, Opportunity, story and calendar API shapes on a fresh isolated database, including denied private candidate RPC and ordinary authenticated writes. These tests do not prove hosted REST configuration or real-data browser rendering. The main route cancels superseded requests and clears stale content while revalidating; browser navigation, slow network, mobile layout, and real evidence remain staging acceptance items. Do not treat this as a release approval.
