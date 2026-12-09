@@ -4,7 +4,7 @@ Samaj AI is an experimental Gujarati-language news intelligence application. It 
 
 **License:** GNU General Public License v3.0. See [LICENSE](LICENSE). This license applies only to first-party material the project maintainers are entitled to license. Dependencies, publisher content, fonts, trademarks, AI models and external services retain their own terms.
 
-**Project status:** This repository is being prepared for a public open-source release. It is not a hosted service or a promise of production availability. The production deployment, if any, is operated separately from this source repository.
+**Project status:** This repository contains the public open-source development source. It is not a hosted service or a promise of production availability. The production deployment, if any, is operated separately from this source repository.
 
 ## Topics
 
@@ -27,6 +27,8 @@ Stories may belong to more than one topic. Subtopics and connections are intende
 See [architecture](ARCHITECTURE.md) for the implemented design and known limitations.
 
 ## Local frontend setup
+
+See [development safety and release gates](docs/DEVELOPMENT-SAFETY.md) before starting work.
 
 Requirements: Node.js 20.19 or later and npm.
 

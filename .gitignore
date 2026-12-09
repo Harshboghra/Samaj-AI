@@ -12,3 +12,11 @@ supabase/.temp/
 node_modules
 /release/
 __pycache__/
+
+# Local provider credentials and emulator state
+.dev.vars
+.dev.vars.*
+.wrangler/
+supabase/.branches/
+*.pem
+*.key
