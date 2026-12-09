@@ -78,3 +78,7 @@ The radar route reads at most two visible topic snapshots for each of the six fi
 ## News Chain Reaction
 
 The article page presents only existing stored relationship records for primary-document or corroborated published articles. Each displayed edge must use known entities, an allowed relationship kind and at least two distinct claim indices, each with matching stored evidence and a safe HTTPS source link. Analysis and hypotheses are labeled separately from attributed reporting. No transitive edge, causal conclusion, predicted price, generated news or new inference is introduced. This is a presentation-time consistency guard, not independent validation of causal claims or a replacement for the publication gate.
+
+## Future Watch
+
+A curated date-only calendar references an existing published article and primary attributed claim evidence. The record is draft by default. Public invoker RLS requires the exact ISO date in the retained source quote, eligible published evidence, an approved state and an upcoming date within 90 days in IST. The public RPC returns at most 50 entries. Withdrawing the calendar row or article hides it. Exact date matching is intentionally conservative and does not prove that a date represents an upcoming event; a trusted operator must review the announcement and changes. No event extraction, automatic publication, external calendar ingestion, seeded events, new schedules or AI calls are added. The initial calendar may remain empty until reviewed announcements are entered.
