@@ -17,6 +17,11 @@ begin
      or has_function_privilege('authenticated','public.samaj_claim_articles(bigint)','execute') then
     raise exception 'Private ingestion access is not restricted';
   end if;
+  if has_table_privilege('anon','public.news_developing_stories','insert')
+     or has_table_privilege('authenticated','public.news_story_members','update')
+     or not has_function_privilege('anon','public.samaj_developing_stories(bigint)','execute') then
+    raise exception 'Developing story privileges are incorrect';
+  end if;
   if exists (
     select * from (values
       ('samaj-news-collect-0545-ist','2,17,32,47 * * * *'),
@@ -40,6 +45,7 @@ set local role anon;
 select count(*) as public_topics from public.news_topics;
 select count(*) as public_articles from public.news_articles;
 select public.samaj_search('') is not null as public_search;
+select public.samaj_developing_stories(0)='[]'::jsonb as empty_story;
 reset role;
 select public.samaj_publish_ready();
 rollback;

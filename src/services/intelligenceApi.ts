@@ -20,3 +20,7 @@ export const history=(id:number,signal?:AbortSignal)=>api<Article[]>('rpc/samaj_
 
 export type UpdateStatus={checked_at:string;last_collection:string|null;last_analysis:string|null;last_publication:string|null;latest_edition:string|null;collection_state:string;analysis_state:string;publication_state:string;message_gu:string}
 export async function updateStatus(signal?:AbortSignal){return (await api<UpdateStatus[]>('news_update_status?select=*&id=eq.1',signal))[0]||null}
+
+export type StoryEntry={article_id:number;title_gu:string;description_gu:string;source_date:string;relation_kind:'anchor'|'follow_up'|'correction'|'context';evidence_state:string;evidence_url:string;publisher:string}
+export type DevelopingStory={anchor_article_id:number;title_gu:string;entries:StoryEntry[]}
+export const developingStories=(articleId:number,signal?:AbortSignal)=>api<DevelopingStory[]>('rpc/samaj_developing_stories',signal,{p_article:articleId})
