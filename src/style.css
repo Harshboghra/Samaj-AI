@@ -18,3 +18,6 @@ a.brand{text-decoration:none}.header-inner,.page{max-width:1180px}.header-note{c
 .truth-claims h2{display:flex;align-items:center;gap:8px}.truth-claim>.change-tag{margin-left:10px;white-space:normal}.truth-source{margin:12px 0;padding:10px 12px;border-left:1px solid #42635f}.truth-source blockquote{overflow-wrap:anywhere}.truth-claim p{overflow-wrap:anywhere}
 
 .ask-samaj h2{display:flex;align-items:center;gap:8px}.ask-form{flex-wrap:wrap}.ask-form .search{min-width:180px}.ask-samaj .radar-card{margin:16px 0}.ask-samaj .change-list p{overflow-wrap:anywhere}.ask-samaj .radar-card h3 a{display:inline}.ask-samaj .change-tag{white-space:normal}
+
+/* Let narrow search controls shrink without widening the entire page. */
+.search,.search input,.card-main{min-width:0}.opportunity-filter select{max-width:100%}.story-card,.card-title{overflow-wrap:anywhere}
