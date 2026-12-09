@@ -14,33 +14,55 @@ const label:Record<string,string>={legacy_attributed:'જૂનો લેખ · 
 const date=(s:string)=>s?new Date(s).toLocaleString('gu-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST':'તારીખ ઉપલબ્ધ નથી'
 const route=()=>window.location.hash.slice(1)||'/'
 const url=(kind:string,id:string|number)=>`#/${kind}/${id}`
-const safeLink=(s:string)=>{try{return new URL(s).protocol==='https:'?s:'#'}catch{return '#'}}
+const safeLink=(s:string)=>{try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'#'}catch{return '#'}}
 function Cards({articles,topics}:{articles:Article[];topics:Topic[]}){return <div className="story-list">{articles.map(a=><article className="story-card" key={a.id}><div className="card-main"><div className="card-meta"><span>{a.selection_outcome==='major'?'મહત્વના સમાચાર':'ટૂંકો અહેવાલ'}</span><time>{date(a.source_published_at)}</time></div><a className="card-title" href={url('article',a.id)}>{a.title_gu}</a><p>{a.description_gu}</p><div className="card-bottom"><div className="tags">{a.main_topics.map(t=><a key={t} href={url('topic',t)}>{topics.find(x=>x.slug===t)?.name_gu||t}</a>)}</div><a className="read-link" href={url('article',a.id)}>વધુ સમજો <ArrowRight size={15}/></a></div><small className="evidence-label">{label[a.evidence_state]||'સ્ત્રોતનો અહેવાલ'}</small></div></article>)}</div>}
 function Empty({children}:{children:React.ReactNode}){return <div className="empty"><BookOpen size={26}/><p>{children}</p></div>}
 export default function App(){
  const [path,setPath]=useState(route),[topics,setTopics]=useState<Topic[]>([]),[query,setQuery]=useState(''),[term,setTerm]=useState(''),[page,setPage]=useState(0)
  const [data,setData]=useState<SearchResult>({articles:[],total:0,subtopics:[]}),[current,setCurrent]=useState<Article|null>(null),[related,setRelated]=useState<Article[]>([]),[sub,setSub]=useState<Subtopic|null>(null),[versions,setVersions]=useState<Overview[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
  const [freshness,setFreshness]=useState<news.UpdateStatus|null>(null),[statusError,setStatusError]=useState(false),[refresh,setRefresh]=useState(0)
- useEffect(()=>{const c=new AbortController();const update=()=>{if(!document.hidden){news.updateStatus(c.signal).then(s=>{setFreshness(s);setStatusError(!s)}).catch(e=>{if(e.name!=='AbortError')setStatusError(true)});setRefresh(v=>v+1)}};update();const timer=setInterval(update,60000);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);c.abort();document.removeEventListener('visibilitychange',update)}},[])
+ useEffect(()=>{
+  let active:AbortController|null=null
+  const update=()=>{
+   if(document.hidden)return
+   active?.abort()
+   const c=new AbortController();active=c
+   news.updateStatus(c.signal).then(s=>{if(!c.signal.aborted){setFreshness(s);setStatusError(!s)}})
+    .catch(()=>{if(!c.signal.aborted){setFreshness(null);setStatusError(true)}})
+   setRefresh(v=>v+1)
+  }
+  update();const timer=setInterval(update,60000)
+  document.addEventListener('visibilitychange',update)
+  return()=>{clearInterval(timer);active?.abort();document.removeEventListener('visibilitychange',update)}
+ },[])
  const loadedPath=useRef<string|null>(null)
  const [,kind,id]=path.split('/'),topic=kind==='topic'?topics.find(t=>t.slug===id):undefined
  useEffect(()=>{const f=()=>{setPath(route());setQuery('');setTerm('');setPage(0);window.scrollTo(0,0)};window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[])
- useEffect(()=>{const c=new AbortController();news.topics(c.signal).then(setTopics).catch(e=>{if(e.name!=='AbortError')setError('વિષયો લોડ થઈ શક્યા નથી.')});return()=>c.abort()},[])
+ useEffect(()=>{const c=new AbortController();news.topics(c.signal).then(t=>{if(!c.signal.aborted)setTopics(t)}).catch(()=>{if(!c.signal.aborted)setTopics([])});return()=>c.abort()},[])
  useEffect(()=>{const t=setTimeout(()=>{setTerm(query.trim());setPage(0)},300);return()=>clearTimeout(t)},[query])
- useEffect(()=>{const c=new AbortController();setLoading(true);setError('');if(loadedPath.current!==path){setCurrent(null);setSub(null);setVersions([]);setRelated([])}
+ useEffect(()=>{
+  const c=new AbortController();setLoading(true);setError('')
+  // Revalidate rather than retaining a potentially withdrawn article or snapshot.
+  setCurrent(null);setSub(null);setVersions([]);setRelated([])
+  setData({articles:[],total:0,subtopics:[]})
   ;(async()=>{
    if(kind==='radar'||kind==='future'||kind==='opportunities'||kind==='ask')return
    if(kind==='article'){
-    if(!/^\d+$/.test(id||''))throw Error('invalid article')
-    const [a,h]=await Promise.all([news.article(Number(id),c.signal),news.history(Number(id),c.signal)]);setCurrent(a);setRelated(h)
+    if(!/^\d+$/.test(id||'')||!Number.isSafeInteger(Number(id))||Number(id)<1)throw Error('invalid article')
+    const [a,h]=await Promise.all([news.article(Number(id),c.signal),news.history(Number(id),c.signal)])
+    if(!c.signal.aborted){setCurrent(a);setRelated(a?h:[])}
    }else{
     if(kind==='topic'&&!/^[a-z-]+$/.test(id||''))throw Error('invalid topic')
-    if(kind==='subtopic'&&!/^\d+$/.test(id||''))throw Error('invalid subtopic')
-    const result=await news.search(term,kind==='topic'?id:null,kind==='subtopic'?Number(id):null,page,c.signal);setData(result)
-    if(kind==='topic')setVersions(await news.versions(id,c.signal))
-    if(kind==='subtopic')setSub(await news.subtopic(Number(id),c.signal))
+    if(kind==='subtopic'&&(!/^\d+$/.test(id||'')||!Number.isSafeInteger(Number(id))||Number(id)<1))throw Error('invalid subtopic')
+    const [result,v,s]=await Promise.all([
+     news.search(term,kind==='topic'?id:null,kind==='subtopic'?Number(id):null,page,c.signal),
+     kind==='topic'?news.versions(id,c.signal):Promise.resolve([]),
+     kind==='subtopic'?news.subtopic(Number(id),c.signal):Promise.resolve(null)
+    ])
+    if(!c.signal.aborted){setData(result);setVersions(v);setSub(s)}
    }
-  })().catch(e=>{if(e.name!=='AbortError')setError('માહિતી લોડ થઈ શકી નથી. કૃપા કરીને ફરી પ્રયત્ન કરો.')}).finally(()=>{if(!c.signal.aborted){loadedPath.current=path;setLoading(false)}})
+  })().catch(()=>{if(!c.signal.aborted)setError('માહિતી લોડ થઈ શકી નથી. કૃપા કરીને ફરી પ્રયત્ન કરો.')})
+   .finally(()=>{if(!c.signal.aborted){loadedPath.current=path;setLoading(false)}})
   return()=>c.abort()
  },[path,term,page,kind,id,refresh])
  const overview=versions[0]
@@ -50,7 +72,7 @@ export default function App(){
  <div className="topic-nav"><nav aria-label="છ મુખ્ય વિષયો"><a href="#/" aria-current={!kind?'page':undefined}>બધા સમાચાર</a><a href="#/radar" aria-current={kind==='radar'?'page':undefined}>વર્લ્ડ રડાર</a><a href="#/future" aria-current={kind==='future'?'page':undefined}>આગામી ઘટનાઓ</a><a href="#/opportunities" aria-current={kind==='opportunities'?'page':undefined}>તકોના સંકેતો</a><a href="#/ask" aria-current={kind==='ask'?'page':undefined}>સમજ AIને પૂછો</a>{topics.map(t=><a key={t.slug} href={url('topic',t.slug)} aria-current={topic?.slug===t.slug?'page':undefined}>{t.name_gu}</a>)}</nav></div>
  <main className="page" id="main-content" tabIndex={-1}>
  {(freshness||statusError)&&<aside className="freshness" role="status"><strong>{statusError||freshness&&Date.now()-Date.parse(freshness.checked_at)>15*60000?'હાલની અપડેટ સ્થિતિ ચકાસી શકાઈ નથી. લેખની પ્રકાશન તારીખ જુઓ.':freshness?.message_gu}</strong>{freshness&&<><span>છેલ્લું પ્રકાશન: {freshness.last_publication?date(freshness.last_publication):'હજી ઉપલબ્ધ નથી'}</span><small>છેલ્લી સમાચાર તપાસ: {freshness.last_collection?date(freshness.last_collection):'ઉપલબ્ધ નથી'}{freshness.collection_state==='stale'?' · સમાચાર સંગ્રહમાં વિલંબ છે':''}{freshness.analysis_state==='stale'?' · નવા વિશ્લેષણમાં વિલંબ છે':''}</small></>}</aside>}
- {kind==='radar'?<WorldRadar refresh={refresh}/>:kind==='future'?<FutureWatch refresh={refresh}/>:kind==='opportunities'?<OpportunityRadar refresh={refresh}/>:kind==='ask'?<AskSamaj/>:error?<div role="alert" className="empty"><p>{error}</p><button onClick={()=>window.location.reload()}>ફરી પ્રયત્ન કરો</button></div>:loading&&loadedPath.current!==path?<div role="status" className="loading">સ્ત્રોત આધારિત સમાચાર લોડ થઈ રહ્યા છે…</div>:kind==='article'?current?<article className="story-page"><a className="back-link" href="#/"><ArrowLeft size={16}/> સમાચાર પર પાછા</a><span className="eyebrow">{label[current.evidence_state]||'સ્ત્રોતનો અહેવાલ'}</span><h1>{current.title_gu}</h1><p className="story-lead">{current.description_gu}</p><div className="story-times"><span>સ્ત્રોત: {date(current.source_published_at)}</span><span>પ્રકાશન: {date(current.published_at)}</span></div><a className="source-link" href={safeLink(current.original_url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/>{current.news_sources?.name||'મૂળ પ્રકાશક'} · મૂળ સમાચાર</a>
+ {kind==='radar'?<WorldRadar refresh={refresh}/>:kind==='future'?<FutureWatch refresh={refresh}/>:kind==='opportunities'?<OpportunityRadar refresh={refresh}/>:kind==='ask'?<AskSamaj/>:error?<div role="alert" className="empty"><p>{error}</p><button onClick={()=>window.location.reload()}>ફરી પ્રયત્ન કરો</button></div>:(loading||loadedPath.current!==path)?<div role="status" className="loading">સ્ત્રોત આધારિત સમાચાર લોડ થઈ રહ્યા છે…</div>:kind==='article'?current?<article className="story-page"><a className="back-link" href="#/"><ArrowLeft size={16}/> સમાચાર પર પાછા</a><span className="eyebrow">{label[current.evidence_state]||'સ્ત્રોતનો અહેવાલ'}</span><h1>{current.title_gu}</h1><p className="story-lead">{current.description_gu}</p><div className="story-times"><span>સ્ત્રોત: {date(current.source_published_at)}</span><span>પ્રકાશન: {date(current.published_at)}</span></div><a className="source-link" href={safeLink(current.original_url)} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/>{current.news_sources?.name||'મૂળ પ્રકાશક'} · મૂળ સમાચાર</a>
  <p className="source-note">{current.evidence_state==='legacy_attributed'?'આ જૂનો લેખ એક સ્ત્રોત પરથી તૈયાર થયો હતો. સ્વતંત્ર પુષ્ટિ થયેલી નથી.':'સત્તાવાર જાહેરાતને તે સંસ્થા અથવા કંપનીનો અહેવાલ તરીકે વાંચો. AI ભાષા અને પુરાવાની તપાસ સ્વતંત્ર માનવીય fact-check નથી.'}</p>
  <section className="explain-block"><div><h2>શું બન્યું?</h2><p>{current.overview_gu||current.description_gu}</p></div></section>
  <details className="deep-analysis" open={current.selection_outcome==='major'}><summary>વિગતવાર સમજ અને શક્ય અસરો</summary>{[['આવું કેમ બન્યું?','ઉપલબ્ધ કારણો અને પૃષ્ઠભૂમિ',current.why_gu],['ભારત પર શું અસર થઈ શકે?','પુરાવા મુજબની શક્ય અસરો',indiaImpact],['આગળ શું ધ્યાનમાં રાખવું?','આગામી માહિતી અને અનિશ્ચિતતા',current.outlook_gu]].map(([h,l,p])=><section className="explain-block" key={h}><div><span className="eyebrow">{l}</span><h2>{h}</h2><p>{p||'આ મુદ્દે પૂરતી વિશ્વસનીય માહિતી ઉપલબ્ધ નથી.'}</p></div></section>)}
