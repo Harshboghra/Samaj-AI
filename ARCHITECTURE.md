@@ -58,3 +58,7 @@ Do not run destructive migrations, production tests or deployment commands witho
 ## Scope boundaries
 
 This repository does not grant access to any hosted Supabase project, Cloudflare account, Worker secrets, private datasets, publisher licenses or third-party services. It also does not relicense external dependencies, news articles, fonts, trademarks or AI models.
+
+## Topic version comparisons
+
+The topic page compares two consecutive retained, public topic snapshots. The browser does not generate additional news or use a model to infer changes. It reports newly included or revised evidence notes, with their original source timestamps and HTTPS source links. Missing notes are not retractions; the snapshot window is bounded. An invalid, missing, or nonconsecutive snapshot pair produces an unavailable state. The existing unique published event-key constraint is preserved: this is not yet a multi-event story cluster or a complete developing-event timeline. A future story model must keep distinct events, evidence and retractions separately represented.
