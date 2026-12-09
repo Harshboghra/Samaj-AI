@@ -1,0 +1,86 @@
+{
+  "@supabase/auth-js": {
+    "version": "2.71.1",
+    "repository": "supabase/auth-js",
+    "commit": "420930e05a633ffca6492344fead82990fd73260",
+    "sha256": "2bd56bd70a0d1b5f432138431569d5b676452ce7e2d226a88359471e36a7d973"
+  },
+  "@supabase/functions-js": {
+    "version": "2.4.6",
+    "repository": "supabase/functions-js",
+    "commit": "d1607aa6f5a52c4edab477e0e97a10c330819a08",
+    "sha256": "9f9f403eecef53c4ccec4b72c56ca69071fdb7c05a1d7c63350655187f95da4f"
+  },
+  "@supabase/node-fetch": {
+    "version": "2.6.15",
+    "repository": "supabase/node-fetch",
+    "commit": "bd8f50a4ae647e56cda296b8301d7dff01d4a87b",
+    "sha256": "3eabaaabf825d401d11fa4f208fece5ccd2db82bce074712b43e750ea98d1807"
+  },
+  "@supabase/postgrest-js": {
+    "version": "1.21.4",
+    "repository": "supabase/postgrest-js",
+    "commit": "ede89d048c078d914fb4256caa0e6c81d60f60c7",
+    "sha256": "883d2749b7e7361858decd06101d31aac0e0aa5ab40a551ad0ef1d5939f3e28d"
+  },
+  "@supabase/realtime-js": {
+    "version": "2.15.5",
+    "repository": "supabase/realtime-js",
+    "commit": "1fb25b91ea51425f8a2407243d11f8412243798a",
+    "sha256": "5ddca537d86466466da417892d9a8ce2dac30ceaf6aeca81024a015a97344134"
+  },
+  "@supabase/storage-js": {
+    "version": "2.12.1",
+    "repository": "supabase/storage-js",
+    "commit": "ae7bbb020a09c610abe9a1d2c948300147ef0d5b",
+    "sha256": "829c753c085a96923a46d3b86c0ae6a0d2e6b07d2b2bd96dd72de906ac38485f"
+  },
+  "@supabase/supabase-js": {
+    "version": "2.57.4",
+    "repository": "supabase/supabase-js",
+    "commit": "4d7e6166af0f2522af509e7e9718eeff1583d002",
+    "sha256": "92ba173a89e5a0360bacd18e9e47f46ad4e88d6f72b028acb0aaf196ebabc4f2"
+  },
+  "lucide-react": {
+    "version": "0.468.0",
+    "repository": "lucide-icons/lucide",
+    "commit": "f12b0de177fbc2a6795e99be065887e72b237123",
+    "sha256": "8d413d4a7caf8827a6f72da0f05aa1103a7179399820ac893758801c2b730af5"
+  },
+  "react": {
+    "version": "18.3.1",
+    "repository": "facebook/react",
+    "commit": "a87edf62d7d69705ddbcec9a24f0780b3db7535f",
+    "sha256": "603cdeafb244055ef0c0db16f76e6689311d6a5b9d05f690d613aa8fa9769c84"
+  },
+  "react-dom": {
+    "version": "18.3.1",
+    "repository": "facebook/react",
+    "commit": "a87edf62d7d69705ddbcec9a24f0780b3db7535f",
+    "sha256": "603cdeafb244055ef0c0db16f76e6689311d6a5b9d05f690d613aa8fa9769c84"
+  },
+  "scheduler": {
+    "version": "0.23.2",
+    "repository": "facebook/react",
+    "commit": "a87edf62d7d69705ddbcec9a24f0780b3db7535f",
+    "sha256": "603cdeafb244055ef0c0db16f76e6689311d6a5b9d05f690d613aa8fa9769c84"
+  },
+  "vite": {
+    "version": "6.4.5",
+    "repository": "vitejs/vite",
+    "commit": "83ab40b53969349d5c4ed259313fff367bb86827",
+    "sha256": "aa5b6a121c0a5a82761a92202ea1bc227284f45fa117494b6f2b7f08685f2afd"
+  },
+  "rollup": {
+    "version": "4.65.1",
+    "repository": "rollup/rollup",
+    "commit": "7879c65994dd591d287b177b8d0b88d7d76c2a49",
+    "sha256": "c89ff4b5a2cc3622089751828316dfff944ddd1d5f5c1fcc12b921f76370ab6a"
+  },
+  "esbuild": {
+    "version": "0.25.12",
+    "repository": "evanw/esbuild",
+    "commit": "208f539945b145e7c9d6d844290f81c3fe5af320",
+    "sha256": "783fa55416dc20211affd339e90608dbf2c56b15939fd416510d24a967ff9efa"
+  }
+}

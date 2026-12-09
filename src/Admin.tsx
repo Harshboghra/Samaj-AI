@@ -1,0 +1,45 @@
+import {useEffect,useState} from 'react'
+import {createClient} from '@supabase/supabase-js'
+import type {User} from '@supabase/supabase-js'
+import './admin.css'
+const db=createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
+type News={id:number;original_title:string;original_url:string;title_gu:string;description_gu:string;overview_gu:string;why_gu:string;human_impact_gu:string;outlook_gu:string;category:string;analysis_status:string;verification_status:string}
+export default function Admin(){
+ const [user,setUser]=useState<User|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState('')
+ const [isEditor,setIsEditor]=useState<boolean|null>(null)
+ const [requestStatus,setRequestStatus]=useState<'pending'|'rejected'|null>(null)
+ const [requestBusy,setRequestBusy]=useState(false)
+ const [rows,setRows]=useState<News[]>([]),[selected,setSelected]=useState<News|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const [savedEvidence,setSavedEvidence]=useState<{id:number;publisher_name:string;evidence_url:string;evidence_type:string;summary:string}[]>([])
+ const [evidence,setEvidence]=useState({url:'',publisher:'',type:'independent',summary:''}),[notes,setNotes]=useState('')
+ useEffect(()=>{db.auth.getUser().then(({data})=>setUser(data.user));const {data}=db.auth.onAuthStateChange((_event,session)=>setUser(session?.user||null));return()=>data.subscription.unsubscribe()},[])
+ async function load(){if(!user||!isEditor)return;setBusy(true);setError('');const {data,error}=await db.rpc('news_admin_queue');setBusy(false);if(error){setError('Not authorized as a news editor, or unable to load queue.');setRows([])}else setRows(data||[])}
+ useEffect(()=>{
+  let cancelled=false
+  setIsEditor(null)
+  setRows([])
+  setSelected(null)
+  if(!user){setIsEditor(false);return}
+  db.from('news_admin_members').select('user_id').eq('user_id',user.id).maybeSingle()
+   .then(({data,error})=>{
+    if(cancelled)return
+    if(error){setIsEditor(false);setError('Unable to check editor permissions.')}
+    else setIsEditor(Boolean(data))
+   })
+  return ()=>{cancelled=true}
+ },[user])
+ useEffect(()=>{if(user&&isEditor)void load()},[user,isEditor])
+ useEffect(()=>{let active=true;setSavedEvidence([]);if(selected&&isEditor){db.from('news_evidence').select('id,publisher_name,evidence_url,evidence_type,summary').eq('article_id',selected.id).then(({data,error})=>{if(active){if(error)setError('Unable to load saved evidence.');else setSavedEvidence(data||[])}})}return()=>{active=false}},[selected?.id,isEditor])
+ async function requestAccess(){if(!user)return;setRequestBusy(true);setError('');const {error}=await db.from('news_admin_access_requests').insert({user_id:user.id});setRequestBusy(false);if(error){setError(error.code==='23505'?'An editor access request is already recorded.':error.message)}else setRequestStatus('pending')}
+ useEffect(()=>{if(!user||isEditor!==false)return;let active=true;db.from('news_admin_access_requests').select('status').eq('user_id',user.id).maybeSingle().then(({data})=>{if(active)setRequestStatus(data?.status||null)});return()=>{active=false}},[user,isEditor])
+ async function login(e:React.FormEvent){e.preventDefault();setError('');const {error}=await db.auth.signInWithPassword({email,password});setPassword('');if(error)setError(error.message)}
+ async function save(){if(!selected)return;setBusy(true);const {error}=await db.rpc('news_admin_edit',{p_id:selected.id,p_title:selected.title_gu,p_description:selected.description_gu,p_overview:selected.overview_gu,p_why:selected.why_gu,p_impact:selected.human_impact_gu,p_outlook:selected.outlook_gu});setBusy(false);setError(error?.message||'Saved Gujarati changes.');if(!error)await load()}
+ async function addEvidence(){if(!selected)return;setBusy(true);const {error}=await db.rpc('news_admin_add_evidence',{p_id:selected.id,p_url:evidence.url,p_publisher:evidence.publisher,p_type:evidence.type,p_summary:evidence.summary});setBusy(false);setError(error?.message||'Evidence recorded.');if(!error){const v=await db.from('news_evidence').select('id,publisher_name,evidence_url,evidence_type,summary').eq('article_id',selected.id);setSavedEvidence(v.data||[])}}
+ async function decide(decision:string){if(!selected)return;setBusy(true);const {error}=await db.rpc('news_admin_decide',{p_id:selected.id,p_decision:decision,p_notes:notes,p_verification:decision==='approved'?(savedEvidence.some(x=>x.evidence_type==='official')?'official':'cross_checked'):null});setBusy(false);setError(error?.message||'Editorial decision recorded.');if(!error){setSelected(null);await load()}}
+ const input=(label:string,key:keyof News,multiline=false)=><label>{label}{multiline?<textarea rows={4} value={String(selected?.[key]||'')} onChange={e=>setSelected(s=>s?{...s,[key]:e.target.value}:s)}/>:<input value={String(selected?.[key]||'')} onChange={e=>setSelected(s=>s?{...s,[key]:e.target.value}:s)}/>}</label>
+ return <div className="admin-root"><header><a href="/">← Samaj AI</a><b>Editorial Dashboard</b><a href="/legal.html">લાઇસન્સ અને સ્રોત</a>{user&&<button onClick={()=>db.auth.signOut()}>Sign out</button>}</header>
+ {!user?<form className="admin-login" onSubmit={login}><h1>Editor Login</h1><p>Authorized editors only. Use your existing Supabase account.</p><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button>Log in</button></form>:isEditor===null?<main><p>Checking editor access…</p></main>:!isEditor?<main className="admin-login"><h1>Access restricted</h1><p>Your account is signed in, but it has not been granted News Editor access. You can request editor permission below. Your request does not provide access until approved by a project administrator.</p>{requestStatus?<p>Request status: <strong>{requestStatus}</strong></p>:<button disabled={requestBusy} onClick={requestAccess}>{requestBusy?'Submitting…':'Request Editor Access'}</button>}</main>:<main><div className="admin-layout"><section><h1>Review Queue</h1><p>{user.email} · Private drafts</p><button onClick={load} disabled={busy}>Refresh</button>{rows.map(n=><button className="admin-item" key={n.id} onClick={()=>{setSelected({...n});setError('')}}><small>#{n.id} · {n.category} · {n.analysis_status}</small><strong>{n.title_gu||n.original_title}</strong></button>)}</section>
+ <section>{selected?<><h2>Review Article #{selected.id}</h2><p><a href={selected.original_url} target="_blank" rel="noopener noreferrer">Original publisher ↗</a></p>{input('Gujarati headline','title_gu')}{input('Summary','description_gu',true)}{input('Overview','overview_gu',true)}{input('Why it matters','why_gu',true)}{input('Human impact','human_impact_gu',true)}{input('Outlook','outlook_gu',true)}<button disabled={busy} onClick={save}>Save Gujarati changes</button>
+ <h3>Independent evidence</h3>{savedEvidence.length>0?<ul>{savedEvidence.map(e=><li key={e.id}><a href={e.evidence_url} target="_blank" rel="noopener noreferrer">{e.publisher_name}</a> · {e.evidence_type}<p>{e.summary}</p></li>)}</ul>:<p>No supporting evidence saved yet.</p>}<label>Source URL<input placeholder="https://" value={evidence.url} onChange={e=>setEvidence(s=>({...s,url:e.target.value}))}/></label><label>Publisher<input value={evidence.publisher} onChange={e=>setEvidence(s=>({...s,publisher:e.target.value}))}/></label><label>Evidence type<select value={evidence.type} onChange={e=>setEvidence(s=>({...s,type:e.target.value}))}><option value="independent">Independent report</option><option value="official">Official source</option></select></label><label>Verified facts<textarea value={evidence.summary} onChange={e=>setEvidence(s=>({...s,summary:e.target.value}))}/></label><button disabled={busy} onClick={addEvidence}>Record evidence</button><h3>Editorial decision</h3><label>Review notes (20+ characters)<textarea value={notes} onChange={e=>setNotes(e.target.value)}/></label><p>Approval requires a saved evidence record and manual fact-check. The database rejects incomplete approval.</p><button disabled={busy||savedEvidence.length===0||notes.trim().length<20} title={savedEvidence.length===0?'Record supporting evidence before approval':'Approval requires manual source verification'} onClick={()=>decide('approved')}>Approve</button> <button disabled={busy} onClick={()=>decide('needs_changes')}>Needs changes</button> <button disabled={busy} onClick={()=>decide('rejected')}>Reject</button></>:<p>Select a draft article to review.</p>}</section></div></main>}
+ {error&&<div role="status" className="admin-status">{error}</div>}</div>
+}

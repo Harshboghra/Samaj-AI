@@ -1,0 +1,22 @@
+export type Topic={slug:string;name_gu:string;name_en:string;position:number}
+export type Article={id:number;title_gu:string;description_gu:string;main_topics:string[];selection_outcome:string;importance_score:number;source_published_at:string;published_at:string;verification_status:string;evidence_state:string;original_url:string;original_title?:string;overview_gu?:string;why_gu?:string;human_impact_gu?:string;outlook_gu?:string;intelligence?:{entities:string[];claims:{text:string;kind:string}[];change:string;relationships:{from:string;to:string;kind:string;explanation:string;claims:number[]}[]};news_claim_evidence?:Evidence[];news_sources?:{name:string}}
+export type Evidence={id:number;claim_index:number;claim_text:string;claim_kind:string;evidence_url:string;publisher:string;source_type:string;checked_at:string;quote:string}
+export type Subtopic={id:number;slug:string;topic_slug:string;name_gu:string;summary_gu:string;state:string;updated_at:string}
+export type Overview={id:number;topic_slug:string;version:number;summary_gu:string;developments:{article_id:number;summary:string;source_url:string;source_date:string;kind:string;change:string}[];created_at:string;change_reason:string}
+export type SearchResult={articles:Article[];total:number;subtopics:Subtopic[]}
+export async function api<T>(path:string,signal?:AbortSignal,body?:unknown):Promise<T>{
+ const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+ if(!url||!key)throw Error('Public API configuration missing')
+ const res=await fetch(url+'/rest/v1/'+path,{signal,method:body?'POST':'GET',headers:{apikey:key,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})})
+ if(!res.ok)throw Error('News API '+res.status)
+ return res.json()
+}
+export const topics=(signal?:AbortSignal)=>api<Topic[]>('news_topics?select=*&order=position',signal)
+export const search=(q:string,topic:string|null,subtopic:number|null,page:number,signal?:AbortSignal)=>api<SearchResult>('rpc/samaj_search',signal,{p_query:q,p_topic:topic,p_subtopic:subtopic,p_offset:page*20,p_limit:20})
+export async function article(id:number,signal?:AbortSignal){const rows=await api<Article[]>(`news_articles?select=id,title_gu,description_gu,overview_gu,why_gu,human_impact_gu,outlook_gu,main_topics,selection_outcome,importance_score,source_published_at,published_at,original_url,original_title,evidence_state,verification_status,intelligence,news_claim_evidence!news_claim_evidence_article_id_fkey(*),news_sources(name)&id=eq.${id}&status=eq.published`,signal);return rows[0]||null}
+export const versions=(slug:string,signal?:AbortSignal)=>api<Overview[]>(`news_topic_versions?select=*&topic_slug=eq.${encodeURIComponent(slug)}&order=version.desc&limit=20`,signal)
+export async function subtopic(id:number,signal?:AbortSignal){return (await api<Subtopic[]>(`news_subtopics?select=*&id=eq.${id}`,signal))[0]||null}
+export const history=(id:number,signal?:AbortSignal)=>api<Article[]>('rpc/samaj_article_history',signal,{p_article:id})
+
+export type UpdateStatus={checked_at:string;last_collection:string|null;last_analysis:string|null;last_publication:string|null;latest_edition:string|null;collection_state:string;analysis_state:string;publication_state:string;message_gu:string}
+export async function updateStatus(signal?:AbortSignal){return (await api<UpdateStatus[]>('news_update_status?select=*&id=eq.1',signal))[0]||null}

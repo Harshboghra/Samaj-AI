@@ -1,0 +1,10 @@
+# Security and indexing directives for the Samaj AI editorial login.
+# Authentication and authorization are enforced by Supabase; headers are defense-in-depth.
+/admin
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Cache-Control: no-store
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Cache-Control: no-store

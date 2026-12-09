@@ -1,0 +1,5 @@
+alter table public.news_articles add column if not exists analysis_status text not null default 'pending' check (analysis_status in ('pending','review','approved','rejected')), add column if not exists analysis_model text, add column if not exists analyzed_at timestamptz, add column if not exists analysis_notes text;
+create index if not exists news_analysis_queue_idx on public.news_articles(source_published_at desc) where status='draft' and analysis_status='pending';
+create table if not exists public.news_analysis_runs(id bigint generated always as identity primary key,article_id bigint references public.news_articles(id) on delete set null,created_at timestamptz default now(),status text not null check(status in ('success','failed','skipped')),model text,notes text);
+alter table public.news_analysis_runs enable row level security;
+revoke all on public.news_analysis_runs from anon, authenticated;

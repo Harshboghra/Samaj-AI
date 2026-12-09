@@ -1,0 +1,60 @@
+# Samaj AI architecture
+
+This document describes the code structure and intended data flow. It is not a deployment record or a guarantee that a particular hosted environment is currently operational.
+
+## Web application
+
+The frontend is a React, TypeScript and Vite application. It reads eligible published news data from Supabase and presents topic pages, subtopics, article details, source links and search.
+
+The six topic identifiers are:
+
+- `commodities`
+- `ai-technology`
+- `companies-jobs`
+- `education-skills`
+- `economy-finance`
+- `countries-trade`
+
+A story may be associated with multiple topics. Dynamic subtopics and relationships are optional and should be shown only when supported by the retained evidence.
+
+## Collection and analysis
+
+The Supabase Edge Functions separate source collection from article analysis:
+
+1. Collection reads configured RSS/Atom feeds, normalizes source URLs and dates, filters irrelevant items and records source provenance.
+2. Analysis selects eligible records, retrieves bounded supporting material and sends structured evidence to the analysis Worker.
+3. The Worker proposes claims, topics, entities and optional relationships. Model output is treated as untrusted input.
+4. Deterministic checks validate evidence references, quantities, attribution, language structure and other required constraints.
+5. The database publication rules provide a separate enforcement layer. Failed or unsupported items should remain unpublished.
+
+The exact feeds, provider bindings, secrets, schedules and deployment configuration must be set by each self-hosting operator. No production secret or account configuration belongs in this repository.
+
+## Evidence model
+
+Claims should retain the supporting source, exact excerpt, URL, publisher and provenance metadata. A primary document can support an attributed statement by its issuing organization; it does not automatically verify every third-party claim in that document. Different domains alone do not prove independent corroboration.
+
+The system distinguishes attributed reporting, corroborated facts, analysis and hypotheses. Relationships should reference supported claims, explain uncertainty and avoid presenting correlation as causation. If evidence is insufficient, the system should withhold the claim or connection rather than invent a result.
+
+Automated validation improves consistency but is not independent human fact-checking. Gujarati translation and model-generated explanations can still contain errors.
+
+## Database and access control
+
+Supabase stores news records, source metadata, evidence, topic/subtopic relationships, history and processing state. Public clients should receive only eligible published content through appropriately restricted database policies and functions.
+
+Private processing logs, leases, credentials and administrative operations must remain inaccessible to anonymous clients. Keep service-role credentials exclusively in trusted server-side secret storage. Review row-level security policies and every migration before applying changes to any environment.
+
+## Worker and shared validation
+
+The analysis Worker uses Cloudflare Workers AI for structured analysis and translation. Shared deterministic validation logic is maintained in both the Worker and Edge Function source trees; tests help detect drift between them.
+
+Model identifiers and provider availability can change. Operators should review current provider documentation, supported models, quotas and pricing before deployment.
+
+## Testing and development boundaries
+
+The repository includes unit, database and production-oriented regression tests. Database tests are intended to run against isolated local fixtures. A passing local suite does not prove that external provider credentials, scheduled jobs, security policies or a deployed environment are configured correctly.
+
+Do not run destructive migrations, production tests or deployment commands without a separate reviewed change plan and explicit authorization from the owner of the target environment.
+
+## Scope boundaries
+
+This repository does not grant access to any hosted Supabase project, Cloudflare account, Worker secrets, private datasets, publisher licenses or third-party services. It also does not relicense external dependencies, news articles, fonts, trademarks or AI models.

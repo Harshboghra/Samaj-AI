@@ -1,0 +1,13 @@
+# Dependency audit, 2026-12-08
+
+The npm v3 lock contains 138 package entries. The declared licenses are MIT (126), ISC (6), Apache-2.0 (3), BSD-2-Clause (1), BSD-3-Clause (1) and CC-BY-4.0 (1). See [the version inventory](npm-license-inventory.json). The Deno locks resolve 23 npm packages for ingest and 15 for analysis, including overlapping dependencies. Both pin Supabase JS 2.57.4. Ingest pins fast-xml-parser 5.12.1.
+
+A fresh npm audit of the previous preparation head reported one high vulnerability in transitive ws. The npm lock now resolves ws 8.23.1, as do both Deno locks. npm audit and both Deno audits returned zero known advisories on 2026-12-08. Rerun the checks before release. [GitHub advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+
+Run `python3 scripts/dependency-notices.py` from a connected development machine. It checks tarball integrity against both sets of locks, validates package identity and reads license, copyright and notice files from the archives, including optional packages for other platforms. The union contained 147 distinct name/version pairs and 54 distinct notice texts in package archives. The generated inventory records package names, versions, consumers, source filenames and notice IDs. It is shipped in the website. [Package notices](../public/third-party-licenses.txt)
+
+Platform-specific esbuild and Rollup packages reference the notice in the same-version parent. Nodable publishes its MIT text at the source revision recorded for its package. tr46 0.0.3 declares MIT and ships without a license file. The later upstream MIT notice and Unicode data license are included with that provenance. The locked optional native build helper @napi-rs/lzma-linux-x64-gnu 1.5.1 declares MIT but neither its tarball nor the npm-recorded upstream revision supplied a standalone license. The helper is absent from the browser module list. Obtain upstream clarification before distributing the helper binary. The PGlite test tool also includes PostgreSQL-derived material; review the PostgreSQL license before redistributing the database runtime.
+
+The release build records the modules included by Rollup and checks them against pinned upstream source archives. The observed bundle included React, React DOM, Scheduler, Lucide React and seven Supabase packages. It excluded PGlite and caniuse-lite. The source manifest also includes Vite, esbuild and Rollup. [Browser source revisions and checksums](../scripts/browser-source.json)
+
+Publisher content, trademarks, external models and contributor permissions require separate review. Remote font requests can serve different binaries over time. The included font licenses identify the source projects. Recheck the exact files if a future release bundles font binaries.
