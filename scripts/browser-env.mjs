@@ -36,3 +36,28 @@ export function validatePagesBranch(env) {
     throw new Error('Non-main Pages builds are disabled until an isolated preview is configured');
   }
 }
+
+// Explicit release packaging only. These operator-supplied origins are a
+// configuration guard, not proof of provider/account isolation.
+export function validateReleaseTarget(env, browserEnv) {
+  const target = env.SAMAJ_RELEASE_TARGET;
+  if (target === undefined) return; // Existing credential-free CI remains possible.
+  if (!['staging','production'].includes(target) || env.SAMAJ_RELEASE_BUILD !== '1') {
+    throw new Error('Release target requires the corresponding-source release build');
+  }
+  if (env.CF_PAGES === '1') throw new Error('Targeted releases must be packaged outside automatic Pages builds');
+  const origin = value => {
+    try {
+      const u = new URL(value);
+      if (u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash && u.pathname === '/' && value === value.trim()) return u.origin;
+    } catch { /* Reject without printing configuration. */ }
+    throw new Error('Release requires a valid expected HTTPS backend origin');
+  };
+  const actual = origin(browserEnv.VITE_SUPABASE_URL);
+  const expected = origin(env.SAMAJ_EXPECTED_SUPABASE_ORIGIN);
+  const production = origin(env.SAMAJ_PRODUCTION_SUPABASE_ORIGIN);
+  if (!browserEnv.VITE_SUPABASE_PUBLISHABLE_KEY || actual !== expected ||
+      (target === 'staging' ? expected === production : expected !== production)) {
+    throw new Error('Release backend does not match the approved target');
+  }
+}

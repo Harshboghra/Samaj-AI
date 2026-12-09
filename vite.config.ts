@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-import { validateBrowserEnv, validatePagesBranch } from './scripts/browser-env.mjs'
+import { validateBrowserEnv, validatePagesBranch, validateReleaseTarget } from './scripts/browser-env.mjs'
 
 function distributionNotices(): Plugin {
   const license = readFileSync(new URL('./LICENSE', import.meta.url), 'utf8')
@@ -32,7 +32,9 @@ function distributionNotices(): Plugin {
 
 export default defineConfig(({ mode }) => {
   validatePagesBranch(process.env)
-  validateBrowserEnv(loadEnv(mode, process.cwd(), 'VITE_'))
+  const browserEnv = loadEnv(mode, process.cwd(), 'VITE_')
+  validateBrowserEnv(browserEnv)
+  validateReleaseTarget(process.env, browserEnv)
   return {
     plugins: [react(), distributionNotices()],
     server: { allowedHosts: ['terminal.local'] },
