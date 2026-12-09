@@ -89,3 +89,51 @@ from story_rows;
 $$;
 revoke all on function public.samaj_developing_stories(bigint) from public,anon,authenticated;
 grant execute on function public.samaj_developing_stories(bigint) to anon,authenticated;
+
+
+-- Private, deterministic candidate discovery. Exact shared source AND claim
+-- support is necessary, not sufficient, for an editor to approve a link.
+-- This is a read-only suggestion, never a publication or membership operation.
+create function public.samaj_story_candidates(p_article bigint,p_limit integer default 10)
+returns jsonb language sql stable security invoker set search_path='' as $$
+with target as materialized (
+  select a.* from public.news_articles a
+  where a.id=p_article and a.status='published' and a.published_at<=now()
+    and a.source_published_at<=now() and a.evidence_state in ('primary_document','corroborated')
+    and news_internal.evidence_ok(a)
+), matches as (
+  select distinct on (b.id) b.id as anchor_article_id,t.id as article_id,
+    b.title_gu as anchor_title_gu,t.title_gu as article_title_gu,
+    be.claim_index as anchor_claim_index,be.source_article_id as anchor_source_article_id,
+    te.claim_index,te.source_article_id,te.evidence_url,te.publisher,
+    b.source_published_at as anchor_source_date,
+    'shared_exact_claim_source'::text as reason
+  from target t
+  join public.news_claim_evidence te on te.article_id=t.id
+  join public.news_claim_evidence be on be.source_article_id=te.source_article_id
+    and be.claim_text=te.claim_text and be.quote=te.quote and be.claim_kind=te.claim_kind
+    and be.evidence_url=te.evidence_url
+  join public.news_articles b on b.id=be.article_id
+  where b.id<>t.id and b.status='published' and b.published_at<=now()
+    and b.evidence_state in ('primary_document','corroborated')
+    and b.source_published_at between t.source_published_at-interval '30 days' and t.source_published_at
+    and (b.source_published_at,b.id)<(t.source_published_at,t.id)
+    and b.main_topics && t.main_topics
+    and b.duplicate_of is null and t.duplicate_of is null
+    and (b.event_key is null or t.event_key is null or b.event_key<>t.event_key)
+    and (b.content_fingerprint is null or t.content_fingerprint is null or b.content_fingerprint<>t.content_fingerprint)
+    and not exists(select 1 from public.news_story_members m
+      where m.anchor_article_id=b.id and m.article_id=t.id)
+    and not exists(select 1 from public.news_developing_stories s
+      where s.anchor_article_id=b.id and s.state='archived')
+    and news_internal.evidence_ok(b)
+  order by b.id,be.claim_index,te.claim_index,te.source_article_id
+), bounded as (
+  select * from matches order by anchor_source_date desc,anchor_article_id desc
+  limit least(20,greatest(1,coalesce(p_limit,10)))
+)
+select coalesce(jsonb_agg(to_jsonb(bounded) order by anchor_source_date desc,anchor_article_id desc),'[]'::jsonb)
+from bounded;
+$$;
+revoke all on function public.samaj_story_candidates(bigint,integer) from public,anon,authenticated;
+grant execute on function public.samaj_story_candidates(bigint,integer) to service_role;
