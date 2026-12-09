@@ -64,6 +64,29 @@ for(const {db} of accounts){
   assert.equal(error?.code,'42501','Ordinary authenticated write must fail on '+table);
  }
 }
-console.log('PASS authenticated beta reads and write denial');
+// Empty fixtures cannot prove a mutation was guarded: insist on the explicit
+// membership denial, not just an arbitrary missing-row or validation error.
+const adminMutations=[
+ ['news_admin_add_evidence',{p_id:1,p_url:'https://example.invalid/evidence',p_publisher:'Fixture',p_type:'official',p_summary:'Fixture evidence'}],
+ ['news_admin_decide',{p_id:1,p_decision:'approve',p_notes:'Fixture',p_verification:'official'}],
+ ['news_admin_edit',{p_id:1,p_title:'Fixture article title',p_description:'Fixture description',p_overview:'Fixture overview for local authorization test',p_why:'Fixture reason',p_impact:'Fixture impact for local authorization test',p_outlook:'Fixture outlook'}],
+ ['news_admin_clear_chain',{p_article_id:1}]
+];
+for(const [name,args] of adminMutations){
+ const denied=await anon.rpc(name,args);
+ assert.ok(denied.error,'Anonymous RPC unexpectedly callable: '+name);
+ for(const {db} of accounts){
+  const {error}=await db.rpc(name,args);
+  assert.equal(error?.code,'P0001','Expected explicit admin guard: '+name);
+  assert.match(error.message,/^(Forbidden|Not authorized)$/i);
+ }
+}
+for(const {db,id} of accounts){
+ assert.ok((await db.from('news_admin_members').insert({user_id:id})).error,'Self-grant must be denied');
+ assert.ok((await db.from('news_ingest_auth').select('id')).error,'Private token metadata must be denied');
+ assert.deepEqual((await db.rpc('news_admin_queue')).data,[]);
+}
+assert.ok((await other.db.from('news_admin_access_requests').insert({user_id:owner.id})).error,'Cross-user access request must be denied');
+console.log('PASS authenticated beta reads, write denial and explicit admin mutation guards');
 for (const {db} of accounts) assert.equal((await db.auth.signOut()).error, null);
 console.log('PASS local signup, password login, identity, private RPC, editor and cross-user RLS');

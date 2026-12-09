@@ -17,6 +17,18 @@ begin
      or has_function_privilege('authenticated','public.samaj_claim_articles(bigint)','execute') then
     raise exception 'Private ingestion access is not restricted';
   end if;
+  -- Definer RPCs are intentional editor entrypoints, not public grants.
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname like 'news_admin_%'
+      and (has_function_privilege('anon',p.oid,'execute') or not p.prosecdef
+        or not coalesce('search_path=""'=any(p.proconfig),false))) then
+    raise exception 'Editor RPC configuration is unsafe';
+  end if;
+  if has_table_privilege('authenticated','public.news_admin_members','insert,update,delete')
+     or has_column_privilege('authenticated','public.news_admin_access_requests','status','insert')
+     or has_column_privilege('authenticated','public.news_admin_access_requests','reviewed_at','insert') then
+    raise exception 'Editor membership or access request approval is exposed';
+  end if;
   if has_table_privilege('anon','public.news_developing_stories','insert')
      or has_table_privilege('authenticated','public.news_story_members','update')
      or not has_function_privilege('anon','public.samaj_developing_stories(bigint)','execute')
