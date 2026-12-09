@@ -120,6 +120,7 @@
     "supabase/migrations/20261108121005_news_validated_analysis_health.sql",
     "supabase/migrations/20261209072300_news_developing_stories.sql",
     "supabase/migrations/20261209072400_news_future_watch.sql",
+    "supabase/self-host/beta-preflight.sql",
     "supabase/self-host/bootstrap.sql",
     "supabase/self-host/config.json",
     "supabase/self-host/verify.sql",
