@@ -29,12 +29,12 @@ docker exec "$db" pg_dump -U postgres -d postgres -Fc --data-only --no-owner --n
 # Apply only the two pending migrations in a single transaction.
 sql -1 -f "$root/migrations/20261209072300_news_developing_stories.sql" -f "$root/migrations/20261209072400_news_future_watch.sql"
 [[ "$(snapshot)" == "$before" ]]
-[[ "$(sql -Atc "set role anon; select count(*) from public.news_articles;")" == 0 ]]
+[[ "$(sql -qAtc "set role anon; select count(*) from public.news_articles;")" == 0 ]]
 # Simulate loss of the synthetic fixture and restore the selected table.
 sql -c "delete from public.news_articles where original_url='https://example.invalid/local-recovery-fixture';"
 [[ "$(sql -Atc "select count(*) from public.news_articles")" == 0 ]]
 docker exec -i "$db" pg_restore -U postgres -d postgres --exit-on-error --single-transaction --data-only --no-owner --no-privileges < "$dump"
 [[ "$(snapshot)" == "$before" ]]
-[[ "$(sql -Atc "set role anon; select count(*) from public.news_articles;")" == 0 ]]
+[[ "$(sql -qAtc "set role anon; select count(*) from public.news_articles;")" == 0 ]]
 sql -c "delete from public.news_articles where original_url='https://example.invalid/local-recovery-fixture';"
 echo 'PASS isolated baseline upgrade, selected-table fixture backup/restore, exact row comparison and draft isolation'
