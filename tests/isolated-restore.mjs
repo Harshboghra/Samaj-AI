@@ -32,7 +32,8 @@ function snapshot(db){
  statements.push(`select tablename,policyname,roles,cmd,qual,with_check from pg_policies where schemaname='public' and left(tablename,5)='news_' order by 1,2;
  select table_name,grantee,column_name,privilege_type from information_schema.column_privileges
  where table_schema='public' and left(table_name,5)='news_' order by 1,2,3,4;
- select schemaname,sequencename,sequenceowner,last_value,increment_by from pg_sequences
+ select schemaname,sequencename,sequenceowner,increment_by,
+ case when sequencename<>'news_content_history_id_seq' then last_value end from pg_sequences
  where schemaname='public' and left(sequencename,5)='news_' order by 1,2;
  select c.relname,pg_get_userbyid(c.relowner),c.relrowsecurity,c.relforcerowsecurity,k.conname,
  k.contype,k.convalidated,pg_get_constraintdef(k.oid)
@@ -45,7 +46,9 @@ function snapshot(db){
  or (n.nspname='public' and (left(proname,5)='news_' or left(proname,6)='samaj_')) order by 1,2;
  select tgname,tgenabled,pg_get_triggerdef(t.oid) from pg_trigger t join pg_class c on c.oid=t.tgrelid
  where not tgisinternal and left(c.relname,5)='news_' order by 1,3;`);
- return {tables:names.length,hash:digest(sql(db,statements.join('\n')))};
+ const historyId=Number(sql(db,'select last_value from public.news_content_history_id_seq'));
+ assert.ok(Number.isSafeInteger(historyId)&&historyId>0);
+ return {tables:names.length,historyId,hash:digest(sql(db,statements.join('\n')))};
 }
 export function rehearseRestore(){
  assert.equal(process.env.GITHUB_ACTIONS,'true');
@@ -94,7 +97,11 @@ export function rehearseRestore(){
  assert.equal(digest(open(backup.object)),objectDigest);
  key.fill(0);
  sql(target,readFileSync('tests/restore-check.sql'));
- assert.deepEqual(snapshot(target),before,'Restore tests changed recovered data');
+ // nextval is nontransactional. Three FK probes and one replacement each
+ // withdraw two reports, then the editor probe withdraws one. Every status
+ // change must fire the audit trigger even though all row changes roll back.
+ assert.deepEqual(snapshot(target),{...before,historyId:before.historyId+9},'Unexpected change after restore tests');
+ console.log('PASS original sequence state, nine audit IDs, withdrawn replacement and rollback');
  assert.deepEqual(snapshot(source),before,'Rehearsal changed the source');
  console.log('PASS isolated restore tables='+after.tables+' rows, policies, roles, grants, Auth identities and config, private verifier, object checksum, FK and RPC checks restored_ms='+Math.round(performance.now()-started));
  // The disposable runner and both databases are destroyed together by CI.
