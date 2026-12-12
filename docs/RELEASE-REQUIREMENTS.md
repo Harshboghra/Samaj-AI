@@ -14,6 +14,8 @@ Run `python3 -B scripts/rehearse_source.py` to verify a disposable one-commit sn
 
 ## Samaj AI 2.0 candidate
 
+Follow the [staging, release and disaster recovery steps](STAGING-AND-RECOVERY.md) and the [Gujarati evaluation protocol](EDITORIAL-EVALUATION.md). Keep the approved public API variables exported through artifact verification. The credential-free CI build uses no target.
+
 Review the combined branch against main. The ten product milestones have the following acceptance points.
 
 | Milestone | Acceptance in the isolated test suite |

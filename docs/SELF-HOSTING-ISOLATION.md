@@ -30,6 +30,8 @@ To exercise signup, password login, signout and two independent users' RLS bound
 
 ## Worker and Edge Functions
 
+The [staging and recovery guide](STAGING-AND-RECOVERY.md) defines each runtime switch. Both Edge handlers refuse POST with 503 by default, before backend access. A qualified Worker request with a valid token returns 503 without explicitly approved AI configuration. The pre-existing authentication checks still apply when work is enabled. Keep all switches off for isolated tests.
+
 `worker/news-ai/entry.js` is the Worker module entrypoint. Keep the other three JavaScript modules beside it. To start the local Worker from the repository root:
 
 ```sh

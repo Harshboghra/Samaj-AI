@@ -30,3 +30,14 @@ test('Edge runtime needs matching backend and separate explicit production switc
   assert.equal(enabled(override),false);
  }
 });
+
+test('staging environment refuses an omitted target and either cross-environment mismatch',()=>{
+ const staging={SAMAJ_ENVIRONMENT:'staging',SAMAJ_RELEASE_TARGET:'staging',SAMAJ_RELEASE_BUILD:'1',
+  SAMAJ_EXPECTED_SUPABASE_ORIGIN:profile.api,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:profile.productionApi,
+  SAMAJ_STAGING_PROFILE:'staging/profile.example.json'};
+ assert.doesNotThrow(()=>validateReleaseTarget(staging,browser));
+ for(const env of [{SAMAJ_ENVIRONMENT:'staging'},{...staging,SAMAJ_ENVIRONMENT:'production'},
+  {...staging,SAMAJ_RELEASE_TARGET:'production'}]){
+  assert.throws(()=>validateReleaseTarget(env,browser),/target disagree/);
+ }
+});

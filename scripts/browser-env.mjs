@@ -42,6 +42,10 @@ export function validatePagesBranch(env) {
 // configuration guard, not proof of provider/account isolation.
 export function validateReleaseTarget(env, browserEnv) {
   const target = env.SAMAJ_RELEASE_TARGET;
+  if ((env.SAMAJ_ENVIRONMENT === 'staging' && target !== 'staging') ||
+      (target && env.SAMAJ_ENVIRONMENT && env.SAMAJ_ENVIRONMENT !== target)) {
+    throw new Error('Environment and release target disagree');
+  }
   if(env.SAMAJ_STAGING_PROFILE!==undefined&&target!=='staging')throw new Error('Staging profile requires a staging target');
   if (target === undefined) {
     if (env.SAMAJ_RELEASE_BUILD === '1' && (browserEnv.VITE_SUPABASE_URL || browserEnv.VITE_SUPABASE_PUBLISHABLE_KEY)) {
