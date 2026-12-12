@@ -10,8 +10,11 @@ function neuronCharge(usage:any[]){
  const output=u.usage?.completion_tokens??u.usage?.output_tokens??u.outputBytes;
  return sum+input*(translation?0.03105:0.026668)+output*(translation?0.03105:0.204805);},0));
 }
+import {enabledJob} from "../_shared/execution.js";
+const setting=(key:string)=>Deno.env.get(key);
 Deno.serve(async req=>{
  if(req.method!=="POST")return json({error:"method_not_allowed"},405);
+ if(!enabledJob(setting,"ANALYSIS"))return json({error:"job_disabled"},503);
  const dbUrl=Deno.env.get("SUPABASE_URL"),role=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!dbUrl||!role)return json({error:"server_configuration"},503);
  const db=createClient(dbUrl,role,{auth:{persistSession:false}});
@@ -92,7 +95,8 @@ Deno.serve(async req=>{
     if(reserved){const {error}=await db.from("news_processing_attempts").update({finished_at:new Date().toISOString(),status:attemptStatus,reason:attemptReason,charged_neurons:neuronCharge(usage),usage}).eq("lease",row.analysis_lease);if(error)console.error("attempt_receipt_failed",row.id);}
    }
   });
-  const {data:publication,error:publishError}=await db.rpc("samaj_publish_ready");
+  const {data:publication,error:publishError}=enabledJob(setting,"PUBLICATION")
+    ?await db.rpc("samaj_publish_ready"):{data:{articles_published:0,disabled:true},error:null};
   const processed=items.filter((i:any)=>i.status==='quality_passed').length;
   const status=publishError?'failed':items.some((i:any)=>i.status==='failed')?'partial':items.length?'completed':'idle';
   const {error:runError}=await db.from("news_pipeline_runs").update({completed_at:new Date().toISOString(),status,claimed:items.length,processed,published:publication?.articles_published||0,details:{items,publication:publishError?{error:"publication_failed"}:publication}}).eq("id",runId!);

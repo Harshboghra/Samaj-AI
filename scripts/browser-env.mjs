@@ -1,4 +1,5 @@
 // Build-time safety checks, not authentication or cryptographic JWT verification.
+import {checkStagingFile} from './staging.mjs';
 const allowed = new Set(['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']);
 
 export function validateBrowserEnv(env) {
@@ -41,6 +42,7 @@ export function validatePagesBranch(env) {
 // configuration guard, not proof of provider/account isolation.
 export function validateReleaseTarget(env, browserEnv) {
   const target = env.SAMAJ_RELEASE_TARGET;
+  if(env.SAMAJ_STAGING_PROFILE!==undefined&&target!=='staging')throw new Error('Staging profile requires a staging target');
   if (target === undefined) {
     if (env.SAMAJ_RELEASE_BUILD === '1' && (browserEnv.VITE_SUPABASE_URL || browserEnv.VITE_SUPABASE_PUBLISHABLE_KEY)) {
       throw new Error('Configured release packaging requires an explicit backend target');
@@ -61,6 +63,7 @@ export function validateReleaseTarget(env, browserEnv) {
   const actual = origin(browserEnv.VITE_SUPABASE_URL);
   const expected = origin(env.SAMAJ_EXPECTED_SUPABASE_ORIGIN);
   const production = origin(env.SAMAJ_PRODUCTION_SUPABASE_ORIGIN);
+  if (target === 'staging') checkStagingFile(env.SAMAJ_STAGING_PROFILE,browserEnv,production);
   if (!browserEnv.VITE_SUPABASE_PUBLISHABLE_KEY || actual !== expected ||
       (target === 'staging' ? expected === production : expected !== production)) {
     throw new Error('Release backend does not match the approved target');

@@ -74,7 +74,9 @@ export function rehearseRestore(){
  console.log('PASS encrypted restore refuses a modified database archive');
  const started=performance.now();
  sql(source,'create database samaj_restore_check template template0;');
- sql(target,'create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;');
+ // The target was just created from template0. Keep its empty default
+ // schema out of the way so the archive restores the original ACLs and owner.
+ sql(target,'alter schema public rename to restore_empty_public; create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;');
  const data=open(backup.db);
  try{local('pg_restore',['-d',target,'--single-transaction','--exit-on-error'],data)}finally{data.fill(0)}
  const after=snapshot(target);

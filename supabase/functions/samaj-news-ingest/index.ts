@@ -6,8 +6,11 @@ import {parseFeedEntries} from "./parse-feed.ts";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const trim=feedText;
 const category=(s:string, fallback:string)=>{const t=s.toLowerCase();if(/robot|rover|humanoid|autonomous/.test(t))return "Robotics";if(/interest rate|inflation|stocks|markets|central bank|economy|investment|banking|earnings/.test(t))return "Finance";if(/artificial intelligence|\bai\b|machine learning|software|semiconductor|chip|tech/.test(t))return "AI & Tech";if(/career|job|skills|employment/.test(t))return "Future & Jobs";return fallback;};
+import {enabledJob} from "../_shared/execution.js";
+const setting=(key:string)=>Deno.env.get(key);
 Deno.serve(async req=>{
  if(req.method!=="POST")return json({error:"method_not_allowed"},405);
+ if(!enabledJob(setting,"COLLECTION"))return json({error:"job_disabled"},503);
  const dbUrl=Deno.env.get("SUPABASE_URL"),role=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!dbUrl||!role)return json({error:"server_configuration"},503);
  const db=createClient(dbUrl,role,{auth:{persistSession:false}});

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateBrowserEnv, validatePagesBranch, validateReleaseTarget } from '../scripts/browser-env.mjs';
 
-const url = 'https://supabase.example.invalid';
-const publishable = 'sb_publishable_' + 'fixture'.repeat(4);
+const url = 'https://staging.example.invalid';
+const publishable = 'sb_publishable_local_fixture';
 const jwt = role => [Buffer.from(JSON.stringify({alg:'HS256'})).toString('base64url'),
   Buffer.from(JSON.stringify({role})).toString('base64url'), 'fixture_signature'].join('.');
 const env = (key = publishable, origin = url) => ({
@@ -49,12 +49,13 @@ test('targeted release packaging requires explicitly separate staging and produc
   const prod = 'https://production.example.invalid';
   const staging = {SAMAJ_RELEASE_TARGET:'staging',SAMAJ_RELEASE_BUILD:'1',SAMAJ_EXPECTED_SUPABASE_ORIGIN:url,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:prod};
   assert.doesNotThrow(() => validateReleaseTarget({},{}));
-  assert.doesNotThrow(() => validateReleaseTarget(staging,env()));
+  assert.doesNotThrow(() => validateReleaseTarget({...staging,SAMAJ_STAGING_PROFILE:'staging/profile.example.json'},env()));
+  assert.throws(() => validateReleaseTarget(staging,env()),/staging profile/);
   assert.doesNotThrow(() => validateReleaseTarget({...staging,SAMAJ_RELEASE_TARGET:'production',SAMAJ_EXPECTED_SUPABASE_ORIGIN:prod},env(publishable,prod)));
   for (const bad of [{...staging,SAMAJ_RELEASE_BUILD:'0'},{...staging,CF_PAGES:'1'},
     {...staging,SAMAJ_RELEASE_TARGET:'unknown'},{...staging,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:url},
     {...staging,SAMAJ_EXPECTED_SUPABASE_ORIGIN:prod},{...staging,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:undefined}]) {
-    assert.throws(() => validateReleaseTarget(bad,env()));
+    assert.throws(() => validateReleaseTarget({...bad,SAMAJ_STAGING_PROFILE:'staging/profile.example.json'},env()));
   }
   assert.throws(() => validateReleaseTarget(staging,env(publishable,prod)));
   assert.throws(() => validateReleaseTarget(staging,{VITE_SUPABASE_URL:url}));

@@ -80,6 +80,8 @@ export default {
      typeof d.excerpt!=='string'||typeof d.url!=='string'||
      (d.owned_entities!=null&&(!Array.isArray(d.owned_entities)||d.owned_entities.some(n=>typeof n!=='string'))))||
      new Set(docs.map(d=>d.id)).size!==docs.length)return reply({error:'invalid_body'},400);
+  if(env.SAMAJ_ENVIRONMENT!=='production'||env.SAMAJ_ENABLE_AI!=='true'||typeof env.AI?.run!=='function')
+   return reply({error:'provider_disabled'},503);
   const options=docs.flatMap(quoteOptions);
   const permittedEntities=entityOptions([source,...candidates]);
   const outputSchema=structuredClone(schema.properties.intelligence);

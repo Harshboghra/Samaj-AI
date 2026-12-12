@@ -9,7 +9,7 @@ const second='Delta said Grid Partners will research electricity reliability bef
 const input={articleId:99,title,excerpt:first+' '+second,url:'https://official.example/announcement',publisher:'Delta',source:{source_kind:'primary',origin_group:'delta',owned_entities:['Delta'],allowed_hosts:['official.example']}};
 const english={title,description:first,overview:first,why:'The announcement attributes its purpose to electricity reliability research.',humanImpact:'An impact in India is not established by the available evidence.',outlook:'Further results may clarify whether the intended improvement is achieved.',chainImpacts:[],intelligence:{topics:['ai-technology'],selection:'useful',conflict:false,claims:[{text:first,kind:'attributed_report',evidenceRefs:['99:1']},{text:second,kind:'attributed_report',evidenceRefs:['99:2']}],entities:['Delta','Grid Partners'],eventKey:'delta-grid-investment',subtopic:null,change:'new_fact',relationships:[{from:'Delta',to:'Grid Partners',kind:'analysis',explanation:'The two statements connect the investment announcement with the partners’ planned reliability research.',claims:[0,1]}]}};
 const translations=['ડેલ્ટાએ વીજળીની ગ્રીડ ટેકનોલોજીમાં રોકાણની જાહેરાત કરી','ડેલ્ટાએ ભાગીદાર સાથે વીજળીની વિશ્વસનીયતા માટે રોકાણ જાહેર કર્યું છે.','કંપનીના અહેવાલ મુજબ આ રોકાણ વીજળીની વિશ્વસનીયતા સુધારવા માટે કરવામાં આવશે.','કંપનીએ વીજળીની વિશ્વસનીયતા માટે સંશોધન કરવાનો હેતુ જણાવ્યો છે.','ઉપલબ્ધ પુરાવાથી ભારત પરની ચોક્કસ અસર જાણી શકાતી નથી.','આગળના સંશોધનનાં પરિણામો મળ્યા પછી વધુ માહિતી જાણી શકાય છે.','કંપનીની બંને જાહેરાતો રોકાણ અને ભાગીદારના સંશોધન વચ્ચેનું જોડાણ દર્શાવે છે.'];
-function environment(reject=false){const calls=[];return {calls,env:{NEWS_ANALYZE_TOKEN:'isolated-test',AI:{run:async(model,args)=>{calls.push({model,args});return calls.length===1?{response:structuredClone(english.intelligence),usage:{neurons:10}}:calls.length===2?{response:structuredClone(english),usage:{neurons:5}}:calls.length===3?{translations}: {response:{grounded:!reject,gujaratiAccurate:true,conditionalImpacts:true,reason:reject?'Unsupported causation':'Grounded fixture'},usage:{neurons:5}};}}}};}
+function environment(reject=false){const calls=[];return {calls,env:{SAMAJ_ENVIRONMENT:'production',SAMAJ_ENABLE_AI:'true',NEWS_ANALYZE_TOKEN:'isolated-test',AI:{run:async(model,args)=>{calls.push({model,args});return calls.length===1?{response:structuredClone(english.intelligence),usage:{neurons:10}}:calls.length===2?{response:structuredClone(english),usage:{neurons:5}}:calls.length===3?{translations}: {response:{grounded:!reject,gujaratiAccurate:true,conditionalImpacts:true,reason:reject?'Unsupported causation':'Grounded fixture'},usage:{neurons:5}};}}}};}
 const request=()=>new Request('https://worker.example',{method:'POST',headers:{'x-news-token':'isolated-test','content-type':'application/json'},body:JSON.stringify(input)});
 test('Worker resolves exact evidence, translates connected analysis and returns auditable usage',async()=>{
  const {env,calls}=environment();const response=await worker.fetch(request(),env);const result=await response.json();
@@ -98,5 +98,13 @@ test('provider diagnostics stay private while quota and capacity decisions survi
   env.AI.run=async()=>{throw Error(message+' fixture-private-diagnostic');};
   const result=await (await worker.fetch(request(),env)).json();
   assert.ok(result.reason.includes(expected));assert.equal(JSON.stringify(result).includes('fixture-private-diagnostic'),false);
+ }
+});
+
+test('missing switches, staging and an unbound Worker never call a provider',async()=>{
+ for(const override of [{SAMAJ_ENVIRONMENT:undefined},{SAMAJ_ENVIRONMENT:'staging'},{SAMAJ_ENABLE_AI:undefined},{AI:null}]){
+  const {env,calls}=environment();
+  const result=await worker.fetch(request(),{...env,...override});
+  assert.equal(result.status,503);assert.equal(calls.length,0);
  }
 });
