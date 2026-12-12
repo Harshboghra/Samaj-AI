@@ -139,6 +139,7 @@
     "tests/chain-reaction.test.mjs",
     "tests/claim-review.test.mjs",
     "tests/database.mjs",
+    "tests/editorial-evaluation.test.mjs",
     "tests/feed-xml.test.mjs",
     "tests/future-watch.test.mjs",
     "tests/intelligence.test.mjs",

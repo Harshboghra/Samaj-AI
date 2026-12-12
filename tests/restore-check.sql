@@ -31,17 +31,28 @@ begin
     blocked:=blocked+1;
   end loop;
   if blocked<>3 then raise exception 'Expected three non-cascading references'; end if;
-  -- Validate actual deletion attempts for anchor, member and date separately.
+  -- The publication guard must fire before the FKs. Check both layers.
   begin
+    delete from public.news_claim_evidence;
+    raise exception 'Published evidence removed';
+  exception when raise_exception then
+    if sqlerrm <> 'Unpublish before changing evidence' then raise; end if;
+  end;
+  -- Each subtransaction unpublishes first. A failed deletion must restore
+  -- the publication and every curated link before testing the next case.
+  begin
+    update public.news_articles set status='draft';
     delete from public.news_claim_evidence where article_id=(select anchor_article_id from public.news_developing_stories);
     raise exception 'Anchor evidence removed';
   exception when foreign_key_violation then null; end;
   begin
+    update public.news_articles set status='draft';
     delete from public.news_future_events;
     delete from public.news_claim_evidence where article_id=(select article_id from public.news_story_members);
     raise exception 'Member evidence removed';
   exception when foreign_key_violation then null; end;
   begin
+    update public.news_articles set status='draft';
     delete from public.news_story_members;
     delete from public.news_claim_evidence where article_id=(select article_id from public.news_future_events);
     raise exception 'Calendar evidence removed';

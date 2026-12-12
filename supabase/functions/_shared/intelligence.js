@@ -61,12 +61,19 @@ export function primaryDocument(source,url){
    source.owned_entities.length>0&&source.owned_entities.every(n=>typeof n==='string'&&!!normalized(n));
  }catch{return false;}
 }
+// Unicode letters and combining marks belong together. A short name such as
+// AI cannot be inferred from the middle of a word such as "training".
+function mentions(text,entity){
+ const words=s=>String(s??'').normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)?.join(' ')||'';
+ const needle=words(entity);
+ return !!needle&&(' '+words(text)+' ').includes(' '+needle+' ');
+}
 const entityText=d=>d.title+' '+d.excerpt+(primaryDocument(d,d.url)?' '+d.publisher:'');
 export function entityOptions(docs){
  const names=[];
  for(const d of docs){
   const text=entityText(d);
-  for(const n of d.owned_entities||[])if(normalized(text).includes(normalized(n)))names.push(n);
+  for(const n of d.owned_entities||[])if(mentions(text,n))names.push(n);
   names.push(...(text.match(/\b(?:[A-Z][\p{L}\p{N}’'-]+(?:\s+(?:of|the|and))?\s+){0,3}[A-Z][\p{L}\p{N}’'-]+\b/gu)||[]));
  }
  return [...new Set(names.map(n=>n.trim()).filter(n=>n.length>=2&&n.length<=90))].slice(0,80);
@@ -108,7 +115,7 @@ export function validateIntelligence(x,source,candidates=[]) {
    return {articleId:doc.id,quote:e.quote,url:doc.url,publisher:doc.publisher,origin:doc.origin_group,primary:primaryDocument(doc,doc.url)};
   });
   // An official source establishes its own announcement, not objective truth of marketing claims.
-  const official=evidence.some(e=>e.primary&&docs.find(d=>d.id===e.articleId)?.owned_entities?.some(n=>normalized(c.text).includes(normalized(n))));
+  const official=evidence.some(e=>e.primary&&docs.find(d=>d.id===e.articleId)?.owned_entities?.some(n=>mentions(c.text,n)));
   assertQuantities(c.text,evidence.map(e=>e.quote).join(' '),'claim');
   // Corroboration requires explicitly established independent provenance, not different domains.
   const independent=evidence.filter(e=>!e.primary);
@@ -118,11 +125,11 @@ export function validateIntelligence(x,source,candidates=[]) {
   return {text:c.text,kind:c.kind,evidence,state:official?'primary_document':'corroborated'};
  });
  if(new Set(claims.map(c=>c.text.trim().normalize('NFKC').toLowerCase())).size!==claims.length)throw Error('invalid_duplicate_claim');
- if(!x.entities||!Array.isArray(x.entities)||x.entities.some(e=>typeof e!=='string'||e.length<2||e.length>90||!docs.some(d=>normalized(entityText(d)).includes(normalized(e)))))throw Error('unsupported_entity');
+ if(!x.entities||!Array.isArray(x.entities)||x.entities.some(e=>typeof e!=='string'||e.length<2||e.length>90||!docs.some(d=>mentions(entityText(d),e))))throw Error('unsupported_entity');
  if(typeof x.eventKey!=='string'||!/^[a-z0-9-]{8,140}$/.test(x.eventKey))throw Error('invalid_event_key');
  if(x.subtopic!==null){
   if(!x.subtopic||typeof x.subtopic.key!=='string'||!/^[a-z0-9-]{3,90}$/.test(x.subtopic.key)||!x.topics.includes(x.subtopic.topic)||typeof x.subtopic.name!=='string'||x.subtopic.name.length<4||x.subtopic.name.length>100)throw Error('invalid_subtopic');
-  if(!x.entities.some(e=>normalized(x.subtopic.key).includes(normalized(e))))throw Error('ungrounded_subtopic');
+  if(!x.entities.some(e=>mentions(x.subtopic.key,e)))throw Error('ungrounded_subtopic');
  }
  if(!['new_fact','correction','policy_change','major_decision','minor_update'].includes(x.change))throw Error('invalid_change');
  if(!Array.isArray(x.relationships)||x.relationships.length>4)throw Error('invalid_relationships');

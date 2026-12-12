@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 // Real GoTrue/PostgREST runner, fixed numeric loopback only. No hosted mode.
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 const api='http://127.0.0.1:54321/rest/v1/';
 const query={p_query:'તાલીમ',p_topic:null,p_subtopic:null,p_offset:0,p_limit:20};
 async function read(path,body){
@@ -34,6 +34,25 @@ export async function workload(){
  const sql=input=>execFileSync('docker',['--host','unix:///var/run/docker.sock','exec','-i','supabase_db_samaj-local',
   'psql','-X','-qAt','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8'});
  sql("set samaj.test_environment='disposable-browser';\n"+readFileSync('tests/workload.sql','utf8'));
+ // Race the same canonical URL in two PostgreSQL sessions with the
+ // ingestion service's insert-on-conflict semantics. Never publish it.
+ const oneIngest=()=>new Promise((resolve,reject)=>{
+  const child=spawn('docker',['--host','unix:///var/run/docker.sock','exec','-i','supabase_db_samaj-local',
+   'psql','-X','-qAt','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{stdio:['pipe','ignore','ignore']});
+  child.on('error',reject);
+  child.on('close',code=>code===0?resolve():reject(Error('Concurrent synthetic insert failed')));
+  child.stdin.end(`begin;
+   insert into public.news_articles(source_id,original_url,original_title,category,title_gu,status)
+   select id,'https://fixture.invalid/race','Fixture Lab race','AI & Tech','સ્થાનિક તાલીમ પરીક્ષણ','draft'
+   from public.news_sources where name='Fixture Lab' on conflict(original_url) do nothing;
+   select pg_sleep(0.3);
+   commit;`);
+ });
+ await Promise.all([oneIngest(),oneIngest()]);
+ const race="select count(*) from public.news_articles where original_url='https://fixture.invalid/race'";
+ assert.equal(sql(race).trim(),'1');
+ assert.equal(sql('set role anon; '+race).trim(),'0');
+ console.log('PASS concurrent URL ingestion retained one private draft');
  const [plan]=JSON.parse(sql("set role anon; explain(analyze,buffers,format json) select public.samaj_search('તાલીમ','education-skills',null,0,20);"));
  console.log('MEASURE PostgreSQL search execution_ms='+plan['Execution Time']+' hits='+plan.Plan['Shared Hit Blocks']+' reads='+plan.Plan['Shared Read Blocks']);
  const samples=[];

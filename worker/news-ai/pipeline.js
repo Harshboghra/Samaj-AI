@@ -9,7 +9,7 @@ const codes=new Set((
  'invalid_source_url invalid_topics disputed_evidence missing_claims invalid_claim unsupported_claim_quote '+
  'insufficient_independent_evidence primary_claim_must_be_attributed invalid_duplicate_claim unsupported_entity '+
  'invalid_event_key invalid_subtopic ungrounded_subtopic invalid_change invalid_relationships unsupported_relationship '+
- 'unsupported_quantity market_value_is_not_realised_loss invalid_english_structure invalid_gujarati unqualified_prediction unqualified_prediction_humanImpact unqualified_prediction_outlook '+
+ 'unsupported_date unsupported_quantity market_value_is_not_realised_loss invalid_english_structure invalid_gujarati unqualified_prediction unqualified_prediction_humanImpact unqualified_prediction_outlook '+
  'translation_failed invalid_subtopic_translation invalid_relationship_translation invalid_chains invalid_chain_type '+
  'invalid_chain_stage invalid_chain_pathway invalid_chain_consumer invalid_chain_conditional invalid_chain_input '+
  'source_query_failed empty_feed feed_too_large feed_has_no_items invalid_feed_xml run_time_budget enrichment_lookup_failed '+
@@ -25,7 +25,7 @@ export function operationalFailure(error){
  if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'request_timeout';
  return 'unexpected_failure';
 }
-export const RETRYABLE = /unsupported_entity|unsupported_claim_quote|unsupported_relationship|ungrounded_subtopic|primary_claim_must_be_attributed|invalid_.*|missing_claims|quality_rejected|unqualified_prediction|translation_failed|unsupported_number|unsupported_quantity|analysis_http_5|timeout|network|fetch|save_failed|lease_lost|unexpected|JSON/i;
+export const RETRYABLE = /unsupported_entity|unsupported_claim_quote|unsupported_relationship|ungrounded_subtopic|primary_claim_must_be_attributed|invalid_.*|missing_claims|quality_rejected|unqualified_prediction|translation_failed|unsupported_number|unsupported_date|unsupported_quantity|analysis_http_5|timeout|network|fetch|save_failed|lease_lost|unexpected|JSON/i;
 export function failureDecision(reason, attempts, now=Date.now()) {
  const quota=/3036|4006|daily.*(?:allocation|limit)|quota_exhausted/i.test(reason);
  const capacity=/3040|429|capacity|rate.limit/i.test(reason);
@@ -56,6 +56,15 @@ export function quantities(text) {
  }return out;
 }
 export function assertQuantities(text,evidence,stage='statement') {
+ // Matching the three numbers independently permits a swapped day and month.
+ // Require an ISO claim to preserve the date as a unit, including Gujarati digits.
+ const dates=value=>normalizeDigits(decodeHtmlEntities(value)).match(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)/g)||[];
+ const recorded=new Set(dates(evidence));
+ for(const date of dates(text)){
+  const day=new Date(date+'T00:00:00Z');
+  if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==date||!recorded.has(date))
+   throw Error('unsupported_date');
+ }
  const supported=quantities(evidence);
  for(const q of quantities(text))if(!supported.some(s=>Math.abs(s.value-q.value)<Math.max(Number.EPSILON,Math.abs(q.value)*1e-12)&&s.unit===q.unit))throw Error(`unsupported_quantity:${stage}:${q.value}:${q.unit}`);
  if(/market (?:value|cap)|valuation|stock|shares/i.test(evidence)&&/lost cash|cash loss|realised loss|realized loss|રોકડ નુકસાન|વાસ્તવિક નુકસાન/i.test(text)&&!/lost cash|cash loss|realised loss|realized loss/i.test(evidence))throw Error('market_value_is_not_realised_loss');
