@@ -36,6 +36,7 @@ class GuardTest(unittest.TestCase):
         verify = runpy.run_path(str(Path(__file__).with_name("verify-pages-release.py")))["verify"]
         original = {"public/legal.css": b"a { display: block }", "app.js": b"export default 1", "LICENSE": b"fixture license",
                     "public/third-party-licenses.txt": b"fixture notices"}
+        original["public/_headers"] = b"Content-Security-Policy: connect-src 'self' https:;"
         self.commit(original)
         sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         root = self.repo / "release" / sha
@@ -58,6 +59,16 @@ class GuardTest(unittest.TestCase):
             return verify(root, sha, list(original), {}, self.repo)
         package(original)
         self.assertEqual(check()[0], 8)
+        (root / "_headers").write_text("Content-Security-Policy: connect-src 'self' https://wrong.invalid;")
+        with self.assertRaisesRegex(ValueError, "headers differ"):
+            check()
+        (root / "_headers").write_text("Content-Security-Policy: connect-src 'self';")
+        (root / "assets").mkdir()
+        chunk = root / "assets" / "valid-abcdefgh.js"
+        chunk.write_bytes(b"sb_secret_" + b"x" * 30)
+        with self.assertRaisesRegex(ValueError, "indicator"):
+            check()
+        chunk.unlink()
         extra = root / "debug.log"
         extra.write_text("fixture")
         with self.assertRaisesRegex(ValueError, "Unexpected release asset"):
@@ -69,6 +80,19 @@ class GuardTest(unittest.TestCase):
         (root / "license.txt").write_text("changed")
         with self.assertRaisesRegex(ValueError, "license or notice"):
             check()
+
+    def test_client_origin_and_public_key_are_exact(self):
+        from release_guard import check_client_asset, release_headers
+        site = b'https://' + b'a'*20 + b'.supabase.co'
+        key = b'sb_publishable_local_fixture'
+        check_client_asset(site + b' ' + key, site, key)
+        for bad in [site.replace(b'aaaa', b'bbbb'), key + b'extra', b'https://fixture.workers.' + b'dev']:
+            with self.assertRaises(ValueError):
+                check_client_asset(bad, site, key)
+        template = "style-src 'self' https://fonts.googleapis.com; connect-src 'self' https:;"
+        self.assertNotIn("googleapis", release_headers(template, site.decode(), staging=True))
+        with self.assertRaises(ValueError):
+            release_headers(template + template, site.decode())
 
     def test_explicit_private_exclusion(self):
         self.commit({'app.js': b'export const ready = true;', 'private.md': b'internal report'})

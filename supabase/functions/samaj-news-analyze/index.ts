@@ -1,6 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2.57.4";
 import {validateIntelligence,primaryDocument,canonicalUrl,independentPublisher,hasIndependentOrigins} from "../_shared/intelligence.js";
-import {failureDecision,operationalFailure,mapLimit,relevantCandidate,evidenceFingerprint} from "../_shared/pipeline.js";
+import {failureDecision,saveFailure,operationalFailure,mapLimit,relevantCandidate,evidenceFingerprint} from "../_shared/pipeline.js";
 import {configuredWorkerEndpoint} from "../_shared/worker-endpoint.js";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"cache-control":"no-store"}});
 function neuronCharge(usage:any[]){
@@ -75,7 +75,7 @@ Deno.serve(async req=>{
     body.intelligence.modelEventKey=body.intelligence.eventKey;
     body.intelligence.eventKey='event-'+eventHash.slice(0,32);
     const {data:saved,error:saveError}=await db.rpc("samaj_finish_analysis",{p_article:row.id,p_lease:row.analysis_lease,p_result:body});
-    if(saveError)throw Error("save_failed");
+    if(saveError)throw Error(saveFailure(saveError));
     attemptStatus=saved.status;
     return {article_id:row.id,status:saved.status};
    }catch(e){

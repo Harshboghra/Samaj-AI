@@ -2,6 +2,7 @@
 import hashlib
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -9,7 +10,7 @@ import sys
 import tarfile
 
 sys.dont_write_bytecode = True
-from release_guard import checked_paths, git, tree
+from release_guard import checked_paths, git, tree, check_client_asset, release_headers
 
 MAX_FILES = 20_000
 MAX_BYTES = 25 * 1024 * 1024
@@ -22,7 +23,7 @@ class Links(HTMLParser):
         if tag == "a":
             self.hrefs.extend(v for k, v in attrs if k == "href" and v)
 
-def verify(root, commit, source_paths, dependencies, repo):
+def verify(root, commit, source_paths, dependencies, repo, origin=None, public_key=None, staging=False):
     files = {}
     if not root.is_dir() or root.is_symlink():
         raise ValueError("Release directory is missing or not a regular directory")
@@ -60,8 +61,21 @@ def verify(root, commit, source_paths, dependencies, repo):
     for name in files.keys() - required - originals.keys() - expected:
         if not re.fullmatch(r"assets/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.(?:js|css)", name):
             raise ValueError("Unexpected release asset")
-    if not re.search(r"connect-src 'self'(?: https://[a-z0-9.:\[\]-]+)?;", (root / "_headers").read_text()):
-        raise ValueError("Missing scoped release connection policy")
+    template = git(repo, "show", f"{commit}:public/_headers").decode()
+    if (root / "_headers").read_bytes() != release_headers(template, origin, staging).encode():
+        raise ValueError("Release headers differ from the reviewed target")
+    if staging and re.search(rb"fonts\.(?:googleapis|gstatic)\.com", (root / "index.html").read_bytes()):
+        raise ValueError("Unexpected staging font connection")
+    seen = set()
+    for name in files:
+        if name.startswith("source/"):
+            continue
+        data = (root / name).read_bytes()
+        check_client_asset(data, origin.encode() if origin else None, public_key)
+        if name.endswith(".js"):
+            seen.update(item for item in (origin.encode() if origin else None, public_key) if item and item in data)
+    if origin and (not public_key or seen != {origin.encode(), public_key}):
+        raise ValueError("Configured client is missing its expected API settings")
     parser = Links()
     legal = (root / "legal.html").read_text(encoding="utf-8")
     parser.feed(legal)
@@ -101,12 +115,22 @@ def main():
     commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     paths = checked_paths(repo, commit, repo / "scripts/public-source-paths.json")
     deps = json.loads((repo / "scripts/browser-source.json").read_text())
-    count, digest = verify(repo / "release" / commit, commit, paths, deps, repo)
+    target = os.environ.get("SAMAJ_RELEASE_TARGET")
+    origin, key = None, None
+    if target:
+        if target not in ("staging", "production"):
+            raise ValueError("Unknown target")
+        origin = subprocess.check_output(
+            ["node", "-p", "new URL(process.env.SAMAJ_EXPECTED_SUPABASE_ORIGIN).origin"],
+            text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        key = os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY", "").encode()
+    count, digest = verify(repo / "release" / commit, commit, paths, deps, repo, origin, key, target == "staging")
     print(f"PASS static release: {count} files; inventory SHA-256 {digest}")
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, tarfile.TarError):
+    except (ValueError, OSError, tarfile.TarError, subprocess.CalledProcessError):
         # Do not echo local configuration, paths or file contents.
         sys.exit("Pages release validation failed; inspect local artifact inventory and limits.")

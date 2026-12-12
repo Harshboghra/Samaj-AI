@@ -82,3 +82,27 @@ def checked_paths(repo, revision, manifest_path):
         # Paths and finding classes only, never content or credential values.
         raise SystemExit("Release export blocked:\n" + "\n".join(f"{p}: {c}" for p, c in issues))
     return manifest["include"]
+
+
+def release_headers(template, origin=None, staging=False):
+    marker = "connect-src 'self' https:;"
+    if template.count(marker) != 1 or template.count("connect-src") != 1:
+        raise ValueError("Unexpected connection policy")
+    if origin and not re.fullmatch(r"https://(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[0-9]+)?", origin):
+        raise ValueError("Invalid backend origin")
+    if staging:
+        if not origin:
+            raise ValueError("Missing staging origin")
+        template = template.replace(" https://fonts.googleapis.com", "").replace(" https://fonts.gstatic.com", "")
+    connect = "'self'" + (" " + origin if origin else "")
+    return template.replace(marker, f"connect-src {connect};")
+
+
+def check_client_asset(data, origin=None, public_key=None):
+    # Allow only the exact settings that passed browser-env during this build.
+    for kind, pattern in INDICATORS.items():
+        expected = origin if kind == 'production_project_endpoint' else public_key if kind == 'jwt' else None
+        if any(hit[0] != expected for hit in pattern.finditer(data)):
+            raise ValueError("Unexpected credential or endpoint indicator in release")
+    if any(key != public_key for key in re.findall(rb"sb_publishable_[A-Za-z0-9_-]+", data)):
+        raise ValueError("Unexpected publishable key in release")

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateIntelligence,canonicalUrl} from '../worker/news-ai/intelligence.js';
-import {assertQuantities,failureDecision,normalizeDigits,operationalFailure} from '../worker/news-ai/pipeline.js';
+import {assertQuantities,failureDecision,saveFailure,normalizeDigits,operationalFailure} from '../worker/news-ai/pipeline.js';
 import {gujarati} from '../worker/news-ai/index.js';
 import {retainedDocument} from '../supabase/functions/_shared/primary-document.js';
 import {reviewClaims} from '../src/services/claimReview.mjs';
@@ -84,4 +84,12 @@ test('ED12 provider failures respect evidence, retry and cost boundaries',()=>{
  assert.equal(failureDecision('provider_capacity',1).state,'retry');
  assert.equal(failureDecision('quality_rejected',3).state,'failed');
  assert.equal(failureDecision('unsupported_date',1).state,'retry');
+});
+
+test('ED13 referenced evidence is held for review without retrying a failed replacement',()=>{
+ const reason=operationalFailure(Error(saveFailure({code:'23503',details:'synthetic dependency'})));
+ assert.equal(reason,'evidence_dependency');
+ assert.equal(failureDecision(reason,1).state,'evidence');
+ assert.equal(failureDecision(reason,1).retry,false);
+ assert.equal(failureDecision(saveFailure({code:'40001'}),1).state,'retry');
 });

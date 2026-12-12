@@ -32,6 +32,12 @@ function snapshot(db){
  statements.push(`select tablename,policyname,roles,cmd,qual,with_check from pg_policies where schemaname='public' and left(tablename,5)='news_' order by 1,2;
  select table_name,grantee,column_name,privilege_type from information_schema.column_privileges
  where table_schema='public' and left(table_name,5)='news_' order by 1,2,3,4;
+ select schemaname,sequencename,sequenceowner,last_value,increment_by from pg_sequences
+ where schemaname='public' and left(sequencename,5)='news_' order by 1,2;
+ select c.relname,pg_get_userbyid(c.relowner),c.relrowsecurity,c.relforcerowsecurity,k.conname,
+ k.contype,k.convalidated,pg_get_constraintdef(k.oid)
+ from pg_class c join pg_namespace n on c.relnamespace=n.oid left join pg_constraint k on c.oid=k.conrelid
+ where n.nspname='public' and left(c.relname,5)='news_' and c.relkind='r' order by 1,5;
  select proname,pg_get_function_identity_arguments(p.oid),prosecdef,pg_get_userbyid(proowner),md5(prosrc),
  has_function_privilege('anon',p.oid,'execute'),has_function_privilege('authenticated',p.oid,'execute'),
  has_function_privilege('service_role',p.oid,'execute')

@@ -4,7 +4,7 @@
 const codes=new Set((
  'source_missing evidence_search_failed verification_log_failed no_evidence_candidates evidence_unchanged '+
  'budget_reservation_failed quota_exhausted capacity_reserved attempt_limit lease_lost lease_already_reserved '+
- 'invalid_quality_receipt save_failed retry_state_failed analysis_log_failed run_log_failed claim_failed run_completion_failed '+
+ 'invalid_quality_receipt evidence_dependency save_failed retry_state_failed analysis_log_failed run_log_failed claim_failed run_completion_failed '+
  'provider_daily_limit_quota_exhausted provider_capacity invalid_body insufficient_source irrelevant_story quality_rejected '+
  'invalid_source_url invalid_topics disputed_evidence missing_claims invalid_claim unsupported_claim_quote '+
  'insufficient_independent_evidence primary_claim_must_be_attributed invalid_duplicate_claim unsupported_entity '+
@@ -16,6 +16,9 @@ const codes=new Set((
  'duplicate_lookup_failed feed_metadata_save_failed correction_save_failed article_save_failed source_health_save_failed '+
  'feed_host_not_allowed feed_redirect_missing feed_redirect_limit'
 ).split(' '));
+// Repeating generation cannot resolve a foreign-key dependency. Preserve
+// existing evidence and use the normal held-for-evidence path.
+export const saveFailure=error=>error?.code==='23503'?'evidence_dependency':'save_failed';
 export function operationalFailure(error){
  const message=typeof error==='string'?error:error?.message;
  if(typeof message==='string'){
@@ -29,7 +32,7 @@ export const RETRYABLE = /unsupported_entity|unsupported_claim_quote|unsupported
 export function failureDecision(reason, attempts, now=Date.now()) {
  const quota=/3036|4006|daily.*(?:allocation|limit)|quota_exhausted/i.test(reason);
  const capacity=/3040|429|capacity|rate.limit/i.test(reason);
- const evidence=/insufficient_independent_evidence|disputed_evidence|no_evidence_candidates|evidence_unchanged|missing_claims/.test(reason);
+ const evidence=/insufficient_independent_evidence|disputed_evidence|no_evidence_candidates|evidence_unchanged|evidence_dependency|missing_claims/.test(reason);
  const retry=((RETRYABLE.test(reason)&&attempts<3)||capacity)&&!quota&&!evidence;
  return {state:quota?'budget':evidence?'evidence':retry?'retry':'failed',retry,
   next:new Date(now+(quota?24*3600000:Math.min(60,5*2**Math.max(0,attempts-1))*60000)).toISOString()};

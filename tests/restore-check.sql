@@ -5,6 +5,9 @@ begin;
 do $$
 declare
   ref record;
+  anchor_id bigint;
+  lease uuid := gen_random_uuid();
+  dependency text;
   blocked int := 0;
 begin
   if current_database() <> 'samaj_restore_check' or
@@ -42,9 +45,16 @@ begin
   -- the publication and every curated link before testing the next case.
   begin
     update public.news_articles set status='draft';
-    delete from public.news_claim_evidence where article_id=(select anchor_article_id from public.news_developing_stories);
+    select anchor_article_id into strict anchor_id from public.news_developing_stories;
+    update public.news_articles set analysis_lease=lease,lease_until=now()+interval '1 minute'
+       where id=anchor_id;
+    perform public.samaj_finish_analysis(anchor_id,lease,
+      '{"quality":{"version":"gu-evidence-v3","passed":true},"intelligence":{"eventKey":"restore-anchor-test"}}'::jsonb);
     raise exception 'Anchor evidence removed';
-  exception when foreign_key_violation then null; end;
+  exception when foreign_key_violation then
+    get stacked diagnostics dependency=table_name;
+    if dependency is distinct from 'news_developing_stories' then raise; end if;
+  end;
   begin
     update public.news_articles set status='draft';
     delete from public.news_future_events;
@@ -68,6 +78,25 @@ begin
     then raise exception 'Restored public routes disagree'; end if;
 end $$;
 reset role;
+-- Prove the dependency order for a reviewed replacement on the isolated
+-- target. Replay the same retained facts, preserving IDs. Never re-publish.
+savepoint review_copy;
+update public.news_articles set status='draft';
+create temporary table retained as select * from public.news_claim_evidence;
+delete from public.news_future_events;
+delete from public.news_story_members;
+delete from public.news_developing_stories;
+delete from public.news_claim_evidence;
+insert into public.news_claim_evidence overriding system value select * from retained;
+do $$
+begin
+ if exists(table retained except table public.news_claim_evidence)
+    or exists(table public.news_claim_evidence except table retained)
+    or exists(select from public.news_articles where status<>'draft') then
+   raise exception 'Withdrawn evidence replacement failed';
+ end if;
+end $$;
+rollback to review_copy;
 -- Create a temporary editor membership, re-test row access, then roll back.
 do $$
 declare fixture uuid := (select id from auth.users order by id limit 1);

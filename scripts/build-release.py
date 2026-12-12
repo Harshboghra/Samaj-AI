@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 sys.dont_write_bytecode = True
-from release_guard import checked_paths
+from release_guard import checked_paths, release_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
@@ -69,18 +69,17 @@ with TemporaryDirectory(dir=destination.parent) as tmp:
     # configuration. Never interpolate the raw setting into a header.
     headers = dist / "_headers"
     policy = headers.read_text()
-    marker = "connect-src 'self' https:;"
-    if policy.count(marker) != 1:
-        raise SystemExit("Missing release connection policy")
-    connect = "'self'"
+    origin = None
     if os.environ.get("SAMAJ_RELEASE_TARGET"):
         origin = subprocess.check_output(
             ["node", "-p", "new URL(process.env.SAMAJ_EXPECTED_SUPABASE_ORIGIN).origin"], text=True
         ).strip()
-        if not re.fullmatch(r"https://(?:[A-Za-z0-9.-]+|\[[0-9a-f:]+\])(?::[0-9]+)?", origin):
-            raise SystemExit("Invalid backend origin for release headers")
-        connect += " " + origin
-    headers.write_text(policy.replace(marker, f"connect-src {connect};"))
+    staging = os.environ.get("SAMAJ_RELEASE_TARGET") == "staging"
+    headers.write_text(release_headers(policy, origin, staging))
+    if staging:
+        # A rehearsal should not fetch a web font or preconnect to a third party.
+        page = dist / "index.html"
+        page.write_text(re.sub(r'<link\b[^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>', '', page.read_text()))
     legal = (dist / "legal.html").read_text()
     marker = "<!-- corresponding-source -->"
     if legal.count(marker) != 1:
