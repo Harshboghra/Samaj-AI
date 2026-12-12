@@ -4,6 +4,7 @@ import html
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 sys.dont_write_bytecode = True
-from release_guard import checked_paths
+from release_guard import checked_paths, release_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
@@ -42,20 +43,43 @@ with TemporaryDirectory(dir=destination.parent) as tmp:
     # Export build inputs and operator documentation without Git history or service data.
     subprocess.run(["git", "archive", "--prefix=samaj/", "--format=tar.gz",
                     "-o", str(sources / first_party), commit, "--", *paths], check=True)
+    # An optional read-only input for offline release rehearsals. A missing or
+    # mismatched archive always fails, with exactly the same digest as a download.
+    cache = os.environ.get("SAMAJ_SOURCE_ARCHIVES")
     links = [(first_party, f"સમજ AI · {commit[:12]}")]
     for source in manifest.values():
         repo, sha = source["repository"], source["commit"]
         name = f"{repo.replace('/', '-')}-{sha}.tar.gz"
         target = sources / name
-        if target.exists():
-            continue
-        with urlopen(f"https://codeload.github.com/{repo}/tar.gz/{sha}", timeout=120) as remote:
-            with target.open("wb") as stream:
-                shutil.copyfileobj(remote, stream)
+        if not target.exists():
+            if cache:
+                cached = Path(cache) / name
+                if not cached.is_file() or cached.is_symlink():
+                    raise SystemExit(f"Missing regular source archive for {repo}")
+                shutil.copyfile(cached, target)
+            else:
+                with urlopen(f"https://codeload.github.com/{repo}/tar.gz/{sha}", timeout=120) as remote:
+                    with target.open("wb") as stream:
+                        shutil.copyfileobj(remote, stream)
+            links.append((name, repo))
         with target.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != source["sha256"]:
                 raise SystemExit(f"Source archive checksum changed for {repo}. Review before packaging.")
-        links.append((name, repo))
+    # The Vite guard has matched this expected HTTPS origin to the browser
+    # configuration. Never interpolate the raw setting into a header.
+    headers = dist / "_headers"
+    policy = headers.read_text()
+    origin = None
+    if os.environ.get("SAMAJ_RELEASE_TARGET"):
+        origin = subprocess.check_output(
+            ["node", "-p", "new URL(process.env.SAMAJ_EXPECTED_SUPABASE_ORIGIN).origin"], text=True
+        ).strip()
+    staging = os.environ.get("SAMAJ_RELEASE_TARGET") == "staging"
+    headers.write_text(release_headers(policy, origin, staging))
+    if staging:
+        # A rehearsal should not fetch a web font or preconnect to a third party.
+        page = dist / "index.html"
+        page.write_text(re.sub(r'<link\b[^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>', '', page.read_text()))
     legal = (dist / "legal.html").read_text()
     marker = "<!-- corresponding-source -->"
     if legal.count(marker) != 1:

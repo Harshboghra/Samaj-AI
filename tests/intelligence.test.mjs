@@ -28,3 +28,30 @@ test('ranking records all eight factors and decreases with age or duplication',(
  const old=selection(doc.title,doc.excerpt,{...context,publishedAt:'2026-10-27T10:00:00Z',duplicate:true});
  assert.equal(old.scores.recency,0);assert.equal(old.scores.uniqueness,0);assert.ok(old.score<fresh.score);
 });
+
+test('independent publication requires two documents from separate approved origins',()=>{
+ const text='Fixture Lab publishes the source for its AI training materials.';
+ const first={...doc,title:'Fixture Lab AI training materials',excerpt:text,url:'https://fixture.invalid/doc',
+   publisher:'Fixture Press A',source_kind:'publisher',owned_entities:[],origin_group:'fixture-a',independence_confirmed:true};
+ const second={...first,id:2,publisher:'Fixture Press B',origin_group:'fixture-b',url:'https://second.invalid/report'};
+ const model={...candidate(),claims:[{text,kind:'confirmed_fact',evidence:[1,2].map(articleId=>({articleId,quote:text}))}],
+   subtopic:null,entities:['Fixture Lab']};
+ const validate=other=>validateIntelligence(model,first,[other]);
+ assert.equal(validate(second).evidenceState,'corroborated');
+ for(const other of [{...second,url:first.url+'?edition=copy#top'}, {...second,origin_group:' FIXTURE-A '},
+                      {...second,independence_confirmed:false}])assert.throws(()=>validate(other),/insufficient_independent_evidence/);
+});
+
+test('deployed pipeline helpers remain in sync',()=>{
+ assert.equal(fs.readFileSync('worker/news-ai/pipeline.js','utf8'),fs.readFileSync('supabase/functions/_shared/pipeline.js','utf8'));
+});
+test('a valid primary statement cannot carry an unapproved second citation',()=>{
+ const other={...doc,id:2,url:'https://fixture.invalid/copy',source_kind:'publisher',independence_confirmed:false};
+ const x=candidate();
+ x.claims[0].evidence.push({articleId:2,quote:other.excerpt});
+ assert.throws(()=>validateIntelligence(x,doc,[other]),/insufficient_independent_evidence/);
+});
+test('a repeated claim cannot serve as both sides of a relationship',()=>{
+ const x=candidate();x.claims.push(structuredClone(x.claims[0]));
+ assert.throws(()=>validateIntelligence(x,doc),/invalid_duplicate_claim/);
+});

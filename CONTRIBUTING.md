@@ -12,6 +12,8 @@ Thank you for considering a contribution.
 
 ## Local development
 
+Use a feature branch and the [development safety guide](docs/DEVELOPMENT-SAFETY.md). Run the staged public-tree check before committing; CI cannot prevent a secret that has already been pushed from becoming public.
+
 - Use Node.js 20 or later.
 - Copy `.env.example` to `.env.local` and fill only the frontend-safe Supabase URL and publishable key.
 - Install dependencies with `npm ci`.

@@ -1,0 +1,16 @@
+{
+  "target": "staging",
+  "api": "https://staging.example.invalid",
+  "site": "https://reader.example.invalid",
+  "worker": "https://analysis.example.invalid",
+  "productionApi": "https://production.example.invalid",
+  "productionSite": "https://reader-production.example.invalid",
+  "productionWorker": "https://analysis-production.example.invalid",
+  "publicKeySha256": "8ba932ba1cd167bdd4d56eacdd097f12f5c02dd58dbd78dee42bf5198fa4e312",
+  "auth": {"signup":false,"emailConfirmation":true,"redirects":["https://reader.example.invalid/admin"]},
+  "edge": {"environment":"staging","collection":false,"analysis":false,"publication":false},
+  "workerAI": false,
+  "activeJobs": [],
+  "externalProviders": [],
+  "storageBuckets": []
+}

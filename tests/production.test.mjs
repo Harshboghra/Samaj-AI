@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {failureDecision,assertQuantities,quantities,decodeHtmlEntities,feedText,quoteOptions,resolveEvidenceRefs,sourceDate,mapLimit,relevantCandidate,evidenceFingerprint,feedEntries} from '../worker/news-ai/pipeline.js';
+import {failureDecision,operationalFailure,assertQuantities,quantities,decodeHtmlEntities,feedText,quoteOptions,resolveEvidenceRefs,sourceDate,mapLimit,relevantCandidate,evidenceFingerprint,feedEntries} from '../worker/news-ai/pipeline.js';
 import {exactQuote,validateIntelligence,selection,entityOptions,attributePrimaryClaims} from '../worker/news-ai/intelligence.js';
 test('model formatting failures retry, unsupported evidence waits without model retry',()=>{
  assert.equal(failureDecision('unsupported_entity',1).retry,true);
@@ -94,4 +94,32 @@ test('rate levels, percentage-point changes and basis points stay distinct',()=>
 test('Atom HTML summaries retain text instead of object serialization',()=>{
  assert.equal(feedText({'#text':'<p>UK&#39;s technology announcement &amp; evidence</p>','@type':'html'}),"UK's technology announcement & evidence");
  assert.equal(feedText({'@type':'html'}),'');
+});
+
+test('signed quantities, Gujarati numerals, dates and small values preserve meaning',()=>{
+ assertQuantities('−૦.૨૫ ટકા','-0.25%');
+ assertQuantities('-₹૨ લાખ','₹-200000');
+ assert.throws(()=>assertQuantities('2.5%','-2.5%'),/unsupported_quantity/);
+ assert.throws(()=>assertQuantities('-$50','$50'),/unsupported_quantity/);
+ assert.throws(()=>assertQuantities('0.0000001%','0%'),/unsupported_quantity/);
+ assert.deepEqual(quantities('2026-12-01').map(x=>x.value),[2026,12,1]);
+});
+
+test('the selector must reference a single retained quote ID per document per claim',()=>{
+ const options=quoteOptions({id:9,title:'Test course document for this fixture',excerpt:'The fixture refers only to this training material.'});
+ for(const claim of [{evidence:options},{evidenceRefs:[]},{evidenceRefs:['9:0','9:1']}]){
+  assert.throws(()=>resolveEvidenceRefs({claims:[claim]},options),/unsupported_claim_quote/);
+ }
+});
+
+test('Edge error categories retain retry and quota semantics without private text',()=>{
+ for(const raw of ['feed at https://fixture.invalid/private','invalid_private_data','capacity: private provider text']){
+  assert.equal(operationalFailure(new Error(raw)),'unexpected_failure');
+ }
+ assert.equal(operationalFailure(new Error('unsupported_quantity:claim:17:percent')),'unsupported_quantity');
+ assert.equal(operationalFailure('feed_http_503'),'feed_http_503');
+ for(const [reason,state] of [['provider_daily_limit_quota_exhausted','budget'],['provider_capacity','retry'],
+  ['insufficient_independent_evidence','evidence'],['quality_rejected','retry']]){
+  assert.equal(failureDecision(operationalFailure(reason),1).state,state);
+ }
 });
