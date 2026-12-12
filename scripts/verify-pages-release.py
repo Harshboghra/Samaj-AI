@@ -52,7 +52,7 @@ def verify(root, commit, source_paths, dependencies, repo):
             raise ValueError("Dependency source checksum mismatch")
     if {p for p in files if p.startswith("source/")} != expected:
         raise ValueError("Corresponding-source file inventory mismatch")
-    originals = {"license.txt": "LICENSE", "third-party-licenses.txt": "public/third-party-licenses.txt"}
+    originals = {"legal.css": "public/legal.css", "license.txt": "LICENSE", "third-party-licenses.txt": "public/third-party-licenses.txt"}
     originals.update({p.removeprefix("public/"): p for p in source_paths if p.startswith("public/notices/")})
     for name, path in originals.items():
         if files.get(name) != hashlib.sha256(git(repo, "show", f"{commit}:{path}")).hexdigest():
@@ -65,6 +65,8 @@ def verify(root, commit, source_paths, dependencies, repo):
     parser = Links()
     legal = (root / "legal.html").read_text(encoding="utf-8")
     parser.feed(legal)
+    if 'href="./legal.css"' not in legal:
+        raise ValueError("Missing accessible legal stylesheet")
     if "<!-- corresponding-source -->" in legal:
         raise ValueError("Unexpanded corresponding-source placeholder")
     for name in expected:

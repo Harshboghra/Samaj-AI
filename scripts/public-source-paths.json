@@ -20,6 +20,7 @@
     "package-lock.json",
     "package.json",
     "public/_headers",
+    "public/legal.css",
     "public/legal.html",
     "public/notices/feather-MIT.txt",
     "public/notices/hindvadodara-OFL.txt",

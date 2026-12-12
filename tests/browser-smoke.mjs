@@ -66,7 +66,7 @@ try{
  await expect('document.querySelectorAll("nav a").length===11 && '+contains('આ વિષયમાં યોગ્ય સમાચાર હજી ઉપલબ્ધ નથી'),'mobile home and six topics');
  await fit();
  await click('.nav-toggle');
- await expect('document.querySelector("nav").classList.contains("expanded") && document.querySelector("nav").scrollWidth<=document.querySelector("nav").clientWidth+1','mobile menu exposes all links');
+ await expect('document.querySelector(".nav-toggle").getAttribute("aria-expanded")==="true" && document.querySelector("nav").classList.contains("expanded") && document.querySelector("nav").scrollWidth<=document.querySelector("nav").clientWidth+1','mobile menu exposes all links');
  await fit();
  await route('topic/ai-technology','!!document.querySelector(".topic-overview") && '+contains('હાલ વિશ્વસનીય overview'));
  await fit();
@@ -113,6 +113,7 @@ try{
  await send('Network.setBlockedURLs',{urls:[]});
  await expect('document.querySelectorAll(".truth-source blockquote").length===2 && document.querySelectorAll(".developing-stories li").length===2','grounded claims and curated timeline');
  await expect('document.activeElement===document.querySelector("main")','route focus');
+ await expect('!!document.querySelector(".chain-nodes [role=img][aria-label]")','relationship symbol has an accessible label');
  await expect('!!document.querySelector(".chain-edge") && '+contains('સંભાવના · પુષ્ટિ નથી'),'hypothesis labelled separately');
  await fit();
  await route('topic/ai-technology','!!document.querySelector(".topic-changes .change-list a")');
@@ -179,6 +180,13 @@ try{
  await click('header button');
  await expect(contains('Editor Login')+' && !document.querySelector(".admin-item")','sign-out clears private workspace');
  console.log('PASS ordinary and editor browser sessions, real draft access and sign-out');
+ await click('header a[href="/legal.html"]');
+ await expect('location.pathname==="/legal.html" && document.documentElement.lang==="gu" && document.querySelectorAll("main a").length>=9','Gujarati legal downloads');
+ await expect('Array.from(document.querySelectorAll("main a")).every(a=>a.getBoundingClientRect().height>=44)','legal links have usable touch targets');
+ await fit();
+ await click('main > a[href="./"]');
+ await expect('location.pathname==="/" && document.querySelectorAll("nav a").length===11','return to news from license page');
+ console.log('PASS Gujarati legal downloads, mobile target size and return navigation');
  assert.equal(exceptions.length,0,'Unhandled browser exceptions');
  console.log('PASS populated local evidence, topic comparison, timeline, calendar retraction, opportunities, Ask, mobile focus and history');
  console.log('PASS Chromium local API navigation, mobile and desktop fit, retry, Ask clear, missing article and editor login');

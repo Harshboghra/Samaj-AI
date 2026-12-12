@@ -8,7 +8,7 @@ export function ChainReaction({article}:{article:Article}){
   <h2><GitBranch size={19} aria-hidden="true"/> News Chain Reaction · સંભવિત અસરો</h2>
   <p className="muted">આ સંગ્રહિત વિશ્લેષણના સંબંધો છે. જોડાણ માત્રથી કારણ અને પરિણામ સાબિત થતા નથી. કોઈ નવી આગાહી ઉમેરવામાં આવતી નથી.</p>
   {!rows.length?<p className="muted">પૂરતા જોડાયેલા પુરાવા ધરાવતો સંબંધ ઉપલબ્ધ નથી.</p>:rows.map((r,i)=><article className="chain-edge" key={i}>
-   <div className="chain-nodes"><span>{r.from}</span><span aria-label="નોંધાયેલ સંબંધ">↔</span><span>{r.to}</span></div>
+   <div className="chain-nodes"><span>{r.from}</span><span role="img" aria-label="નોંધાયેલ સંબંધ">↔</span><span>{r.to}</span></div>
    <span className="change-tag">{kinds[r.kind]}</span>
    <p>{r.explanation}</p>
    <details><summary>આધારરૂપ દાવા અને મૂળ સ્ત્રોત ({r.claims.length})</summary>

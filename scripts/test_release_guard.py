@@ -34,19 +34,20 @@ class GuardTest(unittest.TestCase):
         import runpy
         import tarfile
         verify = runpy.run_path(str(Path(__file__).with_name("verify-pages-release.py")))["verify"]
-        original = {"app.js": b"export default 1", "LICENSE": b"fixture license",
+        original = {"public/legal.css": b"a { display: block }", "app.js": b"export default 1", "LICENSE": b"fixture license",
                     "public/third-party-licenses.txt": b"fixture notices"}
         self.commit(original)
         sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         root = self.repo / "release" / sha
         (root / "source").mkdir(parents=True)
         archive = root / "source" / f"samaj-{sha}.tar.gz"
+        (root / "legal.css").write_bytes(original["public/legal.css"])
         (root / "license.txt").write_bytes(original["LICENSE"])
         (root / "third-party-licenses.txt").write_bytes(original["public/third-party-licenses.txt"])
         (root / "index.html").write_text("fixture")
         (root / "_headers").write_text("Content-Security-Policy: connect-src 'self';")
         (root / "browser-packages.json").write_text("[]")
-        (root / "legal.html").write_text(f'<a href="./source/{archive.name}">source</a>')
+        (root / "legal.html").write_text(f'<link rel="stylesheet" href="./legal.css"><a href="./source/{archive.name}">source</a>')
         def package(files):
             with tarfile.open(archive, "w:gz") as tar:
                 for name, data in files.items():
@@ -56,7 +57,7 @@ class GuardTest(unittest.TestCase):
         def check():
             return verify(root, sha, list(original), {}, self.repo)
         package(original)
-        self.assertEqual(check()[0], 7)
+        self.assertEqual(check()[0], 8)
         extra = root / "debug.log"
         extra.write_text("fixture")
         with self.assertRaisesRegex(ValueError, "Unexpected release asset"):
