@@ -35,10 +35,31 @@ export function canonicalUrl(value) {
  u.hash=''; for(const k of [...u.searchParams.keys()])if(/^(utm_|at_|fbclid$|gclid$)/i.test(k))u.searchParams.delete(k);
  return u.toString();
 }
+// Two labels on one document cannot establish independent corroboration.
+export function hasIndependentOrigins(sources) {
+ const documents=new Map();
+ for(const {url,origin} of sources){
+  if(typeof origin!=='string'||!origin.trim())continue;
+  let key;
+  try{
+   const document=new URL(canonicalUrl(url));
+   key=document.origin+document.pathname;
+  }catch{continue}
+  const group=origin.trim().normalize('NFKC').toLowerCase();
+  if(!documents.has(key))documents.set(key,group);
+  else if(documents.get(key)!==group)documents.set(key,null);
+ }
+ return new Set([...documents.values()].filter(Boolean)).size>=2;
+}
 export const normalized = s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export function exactQuote(quote,text){return typeof quote==='string'&&quote.trim().length>=20&&quote.length<=240&&String(text).toLowerCase().includes(quote.toLowerCase());}
 export function primaryDocument(source,url){
- try {return source.source_kind==='primary'&&source.allowed_hosts.includes(new URL(url).hostname)&&source.origin_group&&source.owned_entities.length>0;}catch{return false;}
+ try {
+  const u=new URL(canonicalUrl(url));
+  return source.source_kind==='primary'&&Array.isArray(source.allowed_hosts)&&source.allowed_hosts.includes(u.host)&&
+   typeof source.origin_group==='string'&&!!source.origin_group.trim()&&Array.isArray(source.owned_entities)&&
+   source.owned_entities.length>0&&source.owned_entities.every(n=>typeof n==='string'&&!!normalized(n));
+ }catch{return false;}
 }
 const entityText=d=>d.title+' '+d.excerpt+(primaryDocument(d,d.url)?' '+d.publisher:'');
 export function entityOptions(docs){
@@ -60,6 +81,12 @@ export function attributePrimaryClaims(x,docs){
   return {...c,text:`According to ${owners.join(' and ')}, ${c.text}`};
  })};
 }
+export function independentPublisher(doc){
+ return doc?.source_kind==='publisher'&&doc.independence_confirmed===true&&
+  typeof doc.origin_group==='string'&&!!doc.origin_group.trim()&&
+  !/\b(reuters|associated press|agence france|AFP|syndicated|press release)\b/i.test(doc.excerpt||'');
+}
+
 export function validateIntelligence(x,source,candidates=[]) {
  if(!x||!Array.isArray(x.topics)||!x.topics.length||x.topics.some(t=>!TOPICS.includes(t)))throw Error('invalid_topics');
  if(selection(source.title,source.excerpt).outcome==='reject')throw Error('irrelevant_story');
@@ -69,34 +96,46 @@ export function validateIntelligence(x,source,candidates=[]) {
  const docs=[source,...candidates];
  const claims=x.claims.map(c=>{
   if(!['attributed_report','confirmed_fact'].includes(c.kind)||typeof c.text!=='string'||c.text.length<20||c.text.length>400||!Array.isArray(c.evidence)||!c.evidence.length)throw Error('invalid_claim');
+  const cited=new Set();
   const evidence=c.evidence.map(e=>{
    const doc=docs.find(d=>d.id===e.articleId);
-   if(!doc||!exactQuote(e.quote,doc.title+' '+doc.excerpt))throw Error('unsupported_claim_quote');
+   if(!doc||cited.has(doc.id)||!exactQuote(e.quote,doc.title+' '+doc.excerpt))throw Error('unsupported_claim_quote');
+   cited.add(doc.id);
+   canonicalUrl(doc.url);
+   // No unapproved discovery document can become a cited source simply by
+   // accompanying a valid official quote.
+   if(!primaryDocument(doc,doc.url)&&!independentPublisher(doc))throw Error('insufficient_independent_evidence');
    return {articleId:doc.id,quote:e.quote,url:doc.url,publisher:doc.publisher,origin:doc.origin_group,primary:primaryDocument(doc,doc.url)};
   });
   // An official source establishes its own announcement, not objective truth of marketing claims.
   const official=evidence.some(e=>e.primary&&docs.find(d=>d.id===e.articleId)?.owned_entities?.some(n=>normalized(c.text).includes(normalized(n))));
-   assertQuantities(c.text,evidence.map(e=>e.quote).join(' '),'claim');
+  assertQuantities(c.text,evidence.map(e=>e.quote).join(' '),'claim');
   // Corroboration requires explicitly established independent provenance, not different domains.
-  const independent=evidence.filter(e=>e.origin&&docs.find(d=>d.id===e.articleId)?.independence_confirmed===true&&!/\b(reuters|associated press|agence france|AFP|syndicated|press release)\b/i.test(docs.find(d=>d.id===e.articleId)?.excerpt||''));
-  const corroborated=new Set(independent.map(e=>e.origin)).size>=2;
-  if(!official&&!corroborated)throw Error('insufficient_independent_evidence: '+c.text.slice(0,110));
+  const independent=evidence.filter(e=>!e.primary);
+  const corroborated=hasIndependentOrigins(independent);
+  if(!official&&!corroborated)throw Error('insufficient_independent_evidence');
   if(c.kind==='confirmed_fact'&&!corroborated)throw Error('primary_claim_must_be_attributed');
-  return {...c,evidence,state:official?'primary_document':'corroborated'};
+  return {text:c.text,kind:c.kind,evidence,state:official?'primary_document':'corroborated'};
  });
- if(!x.entities||!Array.isArray(x.entities)||x.entities.some(e=>typeof e!=='string'||e.length<2||e.length>90||!docs.some(d=>normalized(entityText(d)).includes(normalized(e)))))throw Error('unsupported_entity: '+JSON.stringify(x.entities).slice(0,150));
+ if(new Set(claims.map(c=>c.text.trim().normalize('NFKC').toLowerCase())).size!==claims.length)throw Error('invalid_duplicate_claim');
+ if(!x.entities||!Array.isArray(x.entities)||x.entities.some(e=>typeof e!=='string'||e.length<2||e.length>90||!docs.some(d=>normalized(entityText(d)).includes(normalized(e)))))throw Error('unsupported_entity');
  if(typeof x.eventKey!=='string'||!/^[a-z0-9-]{8,140}$/.test(x.eventKey))throw Error('invalid_event_key');
  if(x.subtopic!==null){
-  if(!x.subtopic||!/^[a-z0-9-]{3,90}$/.test(x.subtopic.key)||!x.topics.includes(x.subtopic.topic)||typeof x.subtopic.name!=='string'||x.subtopic.name.length<4||x.subtopic.name.length>100)throw Error('invalid_subtopic');
+  if(!x.subtopic||typeof x.subtopic.key!=='string'||!/^[a-z0-9-]{3,90}$/.test(x.subtopic.key)||!x.topics.includes(x.subtopic.topic)||typeof x.subtopic.name!=='string'||x.subtopic.name.length<4||x.subtopic.name.length>100)throw Error('invalid_subtopic');
   if(!x.entities.some(e=>normalized(x.subtopic.key).includes(normalized(e))))throw Error('ungrounded_subtopic');
  }
  if(!['new_fact','correction','policy_change','major_decision','minor_update'].includes(x.change))throw Error('invalid_change');
  if(!Array.isArray(x.relationships)||x.relationships.length>4)throw Error('invalid_relationships');
  for(const r of x.relationships){
-  if(new Set(r.claims||[]).size<2)throw Error('unsupported_relationship');
-  if(!x.entities.includes(r.from)||!x.entities.includes(r.to)||r.from===r.to||!['analysis','hypothesis','attributed_report'].includes(r.kind)||typeof r.explanation!=='string'||r.explanation.length<20||r.explanation.length>650||!Array.isArray(r.claims)||!r.claims.length||r.claims.some(i=>!Number.isInteger(i)||i<0||i>=claims.length))throw Error('unsupported_relationship');
+  if(!Array.isArray(r?.claims)||new Set(r.claims).size<2||new Set(r.claims).size!==r.claims.length)throw Error('unsupported_relationship');
+  if(!x.entities.includes(r.from)||!x.entities.includes(r.to)||r.from===r.to||!['analysis','hypothesis','attributed_report'].includes(r.kind)||typeof r.explanation!=='string'||r.explanation.length<20||r.explanation.length>650||r.claims.some(i=>!Number.isInteger(i)||i<0||i>=claims.length))throw Error('unsupported_relationship');
+  assertQuantities(r.explanation,r.claims.flatMap(i=>claims[i].evidence.map(e=>e.quote)).join(' '),'relationship');
  }
- return {...x,relatedArticleIds:[...new Set(claims.flatMap(c=>c.evidence.map(e=>e.articleId)).filter(id=>id!==source.id))],selection:x.change==='minor_update'?'useful':x.selection,claims,evidenceState:claims.every(c=>c.state==='corroborated')?'corroborated':'primary_document'};
+ // Persist only the documented analysis fields, never arbitrary model metadata.
+ const subtopic=x.subtopic?{key:x.subtopic.key,name:x.subtopic.name,topic:x.subtopic.topic}:null;
+ const relationships=x.relationships.map(({from,to,kind,explanation,claims})=>({from,to,kind,explanation,claims}));
+ return {topics:[...new Set(x.topics)],entities:[...new Set(x.entities)],eventKey:x.eventKey,change:x.change,
+  conflict:false,subtopic,relationships,relatedArticleIds:[...new Set(claims.flatMap(c=>c.evidence.map(e=>e.articleId)).filter(id=>id!==source.id))],selection:x.change==='minor_update'?'useful':x.selection,claims,evidenceState:claims.every(c=>c.state==='corroborated')?'corroborated':'primary_document'};
 }
 export function meaningfulChange(previous,incoming){
  if(!incoming?.verified||incoming.conflict)return false;

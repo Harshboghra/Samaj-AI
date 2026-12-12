@@ -48,6 +48,15 @@ alter policy news_articles_public_editorial on public.news_articles rename to ne
 \ir ../migrations/20261108054519_news_evidence_precision.sql
 \ir ../migrations/20261108120105_news_claim_only_generation.sql
 \ir ../migrations/20261108121005_news_validated_analysis_health.sql
+-- CI can rehearse an upgrade from the pre-beta schema instead of a fresh beta.
+\if :{?SAMAJ_BASELINE_ONLY}
+\echo Building baseline without additive beta migrations for isolated rehearsal
+\else
+\ir ../migrations/20261209072300_news_developing_stories.sql
+\ir ../migrations/20261209072400_news_future_watch.sql
+\ir ../migrations/20261209140000_news_independent_evidence.sql
+\ir ../migrations/20261212075436_news_public_columns.sql
+\endif
 
 -- Restore the intended UTC publication checks in a fresh installation.
 -- The historical schedule migrations assumed these jobs had been provisioned separately.

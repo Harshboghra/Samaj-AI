@@ -15,21 +15,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  source-safety:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify public source before installing dependencies
+        run: |
+          python3 -B scripts/test_release_guard.py
+          python3 -B scripts/check_public_tree.py
+
   verify:
+    needs: source-safety
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
 
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Audit locked npm dependencies
+        run: npm audit --audit-level=high
 
       - name: Run unit tests
         run: npm test
@@ -49,6 +67,11 @@ jobs:
           deno check --frozen index.ts
           deno test --frozen parse-feed_test.ts
 
+      - name: Audit locked Edge dependencies
+        run: |
+          (cd supabase/functions/samaj-news-analyze && deno audit --lock=deno.lock)
+          (cd supabase/functions/samaj-news-ingest && deno audit --lock=deno.lock)
+
       - name: Check TypeScript
         run: npm run typecheck
 
@@ -59,14 +82,19 @@ jobs:
         run: python3 -B scripts/test_release_guard.py
 
       - name: Check distributable corresponding source
-        run: npm run build:release
+        run: |
+          npm run build:release
+          python3 -B scripts/verify-pages-release.py
 
   local-backend:
+    needs: source-safety
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
@@ -79,24 +107,42 @@ jobs:
           mkdir -p "$RUNNER_TEMP/samaj/supabase"
           cp supabase/self-host/config.json "$RUNNER_TEMP/samaj/supabase/config.json"
           supabase start --workdir "$RUNNER_TEMP/samaj" --exclude realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/local-start.log" 2>&1
-      - name: Verify fresh database, schedules and local authentication
+      - name: Rehearse baseline migration and synthetic backup recovery
         run: |
           docker exec supabase_db_samaj-local mkdir -p /tmp/samaj-source
           docker cp supabase/. supabase_db_samaj-local:/tmp/samaj-source/
-          docker exec supabase_db_samaj-local psql -X -U postgres -f /tmp/samaj-source/self-host/bootstrap.sql
+          docker exec supabase_db_samaj-local psql -X -U postgres -v SAMAJ_BASELINE_ONLY=1 -f /tmp/samaj-source/self-host/bootstrap.sql
+          bash scripts/rehearse-beta-recovery.sh
+      - name: Verify upgraded database, schedules and local authentication
+        run: |
           docker exec supabase_db_samaj-local psql -X -U postgres -f /tmp/samaj-source/self-host/verify.sql
           SAMAJ_LOCAL_ANON_KEY=$(supabase status --workdir "$RUNNER_TEMP/samaj" -o json | jq -er '.ANON_KEY // .PUBLISHABLE_KEY')
           export SAMAJ_LOCAL_ANON_KEY
           node tests/local-auth.mjs
+      - name: Test local frontend in Chromium
+        run: |
+          export VITE_SUPABASE_URL=http://127.0.0.1:54321
+          export VITE_SUPABASE_PUBLISHABLE_KEY=$(supabase status --workdir "$RUNNER_TEMP/samaj" -o json | jq -er '.ANON_KEY // .PUBLISHABLE_KEY')
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/samaj-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ > /dev/null
+          node --experimental-websocket tests/browser-smoke.mjs
 
   clean-source:
+    needs: source-safety
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: npm
