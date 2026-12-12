@@ -49,3 +49,54 @@ test('ungrounded optional subtopic is omitted with a receipt while factual gates
  assert.deepEqual(body.quality.omittedOptionalMetadata,[{field:'subtopic',reason:'ungrounded_subtopic'}]);
  assert(body.intelligence.claims.length>0);
 });
+
+test('the model cannot add public metadata or replace the Worker receipt',async()=>{
+ const {env,calls}=environment();const run=env.AI.run;
+ env.AI.run=async(...args)=>{
+  const out=await run(...args);
+  if(calls.length===1){
+   out.response.extra='discard';
+   out.response.claims[0].extra='discard';
+   out.response.relationships[0].extra='discard';
+  }
+  if(calls.length===4)Object.assign(out.response,{version:'discard',passed:false,extra:'discard'});
+  return out;
+ };
+ const response=await worker.fetch(request(),env);const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.quality.version,'gu-evidence-v3');assert.equal(body.quality.passed,true);
+ assert.equal(JSON.stringify(body).includes('discard'),false);
+});
+
+test('an unsupported relationship quantity in either language stops before final audit',async()=>{
+ for(const phase of [1,3]){
+  const {env,calls}=environment();const run=env.AI.run;
+  env.AI.run=async(...args)=>{
+   const out=await run(...args);
+   if(calls.length===phase){
+    if(phase===1)out.response.relationships[0].explanation+=' 17%';
+    else out.translations=[...out.translations.slice(0,-1),out.translations.at(-1)+' ૧૭%'];
+   }
+   return out;
+  };
+  const response=await worker.fetch(request(),env);const result=await response.json();
+  assert.equal(result.reason,'unsupported_quantity');assert.equal(result.draft,undefined);
+  assert.equal(calls.length,phase);
+ }
+});
+
+test('malformed or ambiguous inputs do not invoke inference',async()=>{
+ for(const body of [null,{...input,candidates:{}},{...input,candidates:[null]},{...input,candidates:[{...input,id:input.articleId}]}]){
+  const {env,calls}=environment();
+  const response=await worker.fetch(new Request(request(),{body:JSON.stringify(body)}),env);
+  assert.equal(response.status,400);assert.equal(calls.length,0);
+ }
+});
+test('provider diagnostics stay private while quota and capacity decisions survive',async()=>{
+ for(const [message,expected] of [['4006','quota'],['429','capacity'],['bad response','unexpected'],['invalid_private_details','unexpected']]){
+  const {env}=environment();
+  env.AI.run=async()=>{throw Error(message+' fixture-private-diagnostic');};
+  const result=await (await worker.fetch(request(),env)).json();
+  assert.ok(result.reason.includes(expected));assert.equal(JSON.stringify(result).includes('fixture-private-diagnostic'),false);
+ }
+});

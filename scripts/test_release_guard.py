@@ -29,6 +29,46 @@ class GuardTest(unittest.TestCase):
         self.git('add', '.')
         self.git('commit', '-qm', 'fixture')
 
+    def test_release_bytes_and_extra_assets(self):
+        import io
+        import runpy
+        import tarfile
+        verify = runpy.run_path(str(Path(__file__).with_name("verify-pages-release.py")))["verify"]
+        original = {"app.js": b"export default 1", "LICENSE": b"fixture license",
+                    "public/third-party-licenses.txt": b"fixture notices"}
+        self.commit(original)
+        sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+        root = self.repo / "release" / sha
+        (root / "source").mkdir(parents=True)
+        archive = root / "source" / f"samaj-{sha}.tar.gz"
+        (root / "license.txt").write_bytes(original["LICENSE"])
+        (root / "third-party-licenses.txt").write_bytes(original["public/third-party-licenses.txt"])
+        (root / "index.html").write_text("fixture")
+        (root / "_headers").write_text("Content-Security-Policy: connect-src 'self';")
+        (root / "browser-packages.json").write_text("[]")
+        (root / "legal.html").write_text(f'<a href="./source/{archive.name}">source</a>')
+        def package(files):
+            with tarfile.open(archive, "w:gz") as tar:
+                for name, data in files.items():
+                    member = tarfile.TarInfo("samaj/" + name)
+                    member.size = len(data)
+                    tar.addfile(member, io.BytesIO(data))
+        def check():
+            return verify(root, sha, list(original), {}, self.repo)
+        package(original)
+        self.assertEqual(check()[0], 7)
+        extra = root / "debug.log"
+        extra.write_text("fixture")
+        with self.assertRaisesRegex(ValueError, "Unexpected release asset"):
+            check()
+        extra.unlink()
+        package({**original, "app.js": b"export default 2"})
+        with self.assertRaisesRegex(ValueError, "archive differs"):
+            check()
+        (root / "license.txt").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "license or notice"):
+            check()
+
     def test_explicit_private_exclusion(self):
         self.commit({'app.js': b'export const ready = true;', 'private.md': b'internal report'})
         self.assertEqual(verify_export(self.repo, 'HEAD', self.manifest), [])

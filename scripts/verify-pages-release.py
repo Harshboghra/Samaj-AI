@@ -3,9 +3,13 @@ import hashlib
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tarfile
+
+sys.dont_write_bytecode = True
+from release_guard import checked_paths, git, tree
 
 MAX_FILES = 20_000
 MAX_BYTES = 25 * 1024 * 1024
@@ -18,7 +22,7 @@ class Links(HTMLParser):
         if tag == "a":
             self.hrefs.extend(v for k, v in attrs if k == "href" and v)
 
-def verify(root, commit, source_paths, dependencies):
+def verify(root, commit, source_paths, dependencies, repo):
     files = {}
     if not root.is_dir() or root.is_symlink():
         raise ValueError("Release directory is missing or not a regular directory")
@@ -48,6 +52,16 @@ def verify(root, commit, source_paths, dependencies):
             raise ValueError("Dependency source checksum mismatch")
     if {p for p in files if p.startswith("source/")} != expected:
         raise ValueError("Corresponding-source file inventory mismatch")
+    originals = {"license.txt": "LICENSE", "third-party-licenses.txt": "public/third-party-licenses.txt"}
+    originals.update({p.removeprefix("public/"): p for p in source_paths if p.startswith("public/notices/")})
+    for name, path in originals.items():
+        if files.get(name) != hashlib.sha256(git(repo, "show", f"{commit}:{path}")).hexdigest():
+            raise ValueError("Distributed license or notice differs from the reviewed commit")
+    for name in files.keys() - required - originals.keys() - expected:
+        if not re.fullmatch(r"assets/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.(?:js|css)", name):
+            raise ValueError("Unexpected release asset")
+    if not re.search(r"connect-src 'self'(?: https://[a-z0-9.:\[\]-]+)?;", (root / "_headers").read_text()):
+        raise ValueError("Missing scoped release connection policy")
     parser = Links()
     legal = (root / "legal.html").read_text(encoding="utf-8")
     parser.feed(legal)
@@ -66,15 +80,26 @@ def verify(root, commit, source_paths, dependencies):
         names = [m.name for m in members if m.isfile()]
         if sorted(names) != sorted("samaj/" + p for p in source_paths):
             raise ValueError("First-party source archive inventory mismatch")
+        committed = tree(repo, commit)
+        for member in members:
+            if not member.isfile():
+                continue
+            path = member.name.removeprefix("samaj/")
+            mode, _, oid = committed[path]
+            content = git(repo, "cat-file", "blob", oid)
+            if member.size != len(content) or archive.extractfile(member).read() != content:
+                raise ValueError("First-party archive differs from the reviewed commit")
+            if bool(member.mode & 0o111) != (mode == "100755"):
+                raise ValueError("First-party archive executable mode mismatch")
     digest = hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return len(files), digest
 
 def main():
     repo = Path(__file__).resolve().parents[1]
     commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-    paths = json.loads((repo / "scripts/public-source-paths.json").read_text())["include"]
+    paths = checked_paths(repo, commit, repo / "scripts/public-source-paths.json")
     deps = json.loads((repo / "scripts/browser-source.json").read_text())
-    count, digest = verify(repo / "release" / commit, commit, paths, deps)
+    count, digest = verify(repo / "release" / commit, commit, paths, deps, repo)
     print(f"PASS static release: {count} files; inventory SHA-256 {digest}")
 
 if __name__ == "__main__":

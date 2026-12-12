@@ -65,6 +65,9 @@ try{
  await send('Page.navigate',{url:origin+'/'});
  await expect('document.querySelectorAll("nav a").length===11 && '+contains('આ વિષયમાં યોગ્ય સમાચાર હજી ઉપલબ્ધ નથી'),'mobile home and six topics');
  await fit();
+ await click('.nav-toggle');
+ await expect('document.querySelector("nav").classList.contains("expanded") && document.querySelector("nav").scrollWidth<=document.querySelector("nav").clientWidth+1','mobile menu exposes all links');
+ await fit();
  await route('topic/ai-technology','!!document.querySelector(".topic-overview") && '+contains('હાલ વિશ્વસનીય overview'));
  await fit();
  await route('radar','document.querySelectorAll(".radar-card").length===6 && document.querySelector(".world-radar")?.getAttribute("aria-busy")==="false" && '+contains('હજી પ્રકાશિત પુરાવા આધારિત આવૃત્તિ નથી'));
@@ -104,7 +107,10 @@ try{
  await type('main .search input','તાલીમ');
  await expect(contains('“તાલીમ” માટે પરિણામો')+' && document.activeElement===document.querySelector("main .search input")','search retains keyboard focus');
  await fit();
+ await send('Network.setBlockedURLs',{urls:['*://127.0.0.1:54321/rest/v1/rpc/samaj_article_history*']});
  await click('.card-title');
+ await expect(contains('સંબંધિત સમાચાર હાલ ઉપલબ્ધ નથી.'),'optional history outage is isolated');
+ await send('Network.setBlockedURLs',{urls:[]});
  await expect('document.querySelectorAll(".truth-source blockquote").length===2 && document.querySelectorAll(".developing-stories li").length===2','grounded claims and curated timeline');
  await expect('document.activeElement===document.querySelector("main")','route focus');
  await expect('!!document.querySelector(".chain-edge") && '+contains('સંભાવના · પુષ્ટિ નથી'),'hypothesis labelled separately');
@@ -123,6 +129,12 @@ try{
  await click('.ask-samaj details summary');
  await expect('document.querySelector(".ask-samaj details[open] .change-links a")?.hostname==="fixture.invalid"','retrieved evidence source');
  await fit();
+ // Revalidate a visible answer without replaying the search text.
+ sql("update public.news_articles set status='draft' where original_url='https://fixture.invalid/document/1'");
+ await send('Network.setBlockedURLs',{urls:['*://127.0.0.1:54321/rest/v1/rpc/samaj_search*']});
+ await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+ await expect('document.querySelectorAll(".ask-samaj .radar-card").length===1 && document.querySelector(".ask-form input").value==="તાલીમ"','withdrawn answer removed with search disabled');
+ await send('Network.setBlockedURLs',{urls:[]});
  await evaluate('location.hash="#/missing-page"');
  await expect(contains('આ પાનું મળ્યું નથી')+' && !document.querySelector(".story-list")','unrecognized route');
  await evaluate('history.back()');
@@ -156,6 +168,13 @@ try{
  await expect(contains('Review Queue')+' && !!document.querySelector(".admin-item")','authorized editor sees the test draft');
  await click('.admin-item');
  await expect(contains('Review Article #'),'editor can open fixture draft');
+ await type('.admin-layout input[lang=gu]','સ્થાનિક પરીક્ષણ માટે સંપાદિત તાલીમનો અહેવાલ');
+ await expect(contains('Save your edits before recording a decision.'),'unsaved editorial change marked');
+ await click('.admin-layout section:nth-child(2) button');
+ await expect(contains('Saved Gujarati changes.'),'editor saved synthetic change');
+ sql("delete from public.news_admin_members where user_id='"+userId+"'::uuid");
+ await click('.admin-layout section:first-child button');
+ await expect('!document.querySelector(".admin-item") && !'+contains('Review Article #'),'revoked access clears opened draft on refresh');
  await fit();
  await click('header button');
  await expect(contains('Editor Login')+' && !document.querySelector(".admin-item")','sign-out clears private workspace');

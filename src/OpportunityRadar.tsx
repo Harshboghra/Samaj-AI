@@ -26,7 +26,7 @@ export function OpportunityRadar({refresh}:{refresh:number}){
   </select></label>
   {loading?<p role="status" className="muted">પ્રકાશિત પુરાવા તપાસી રહ્યા છીએ…</p>:rows===null?<p role="status">સંકેતો હાલ ચકાસી શકાયા નથી.</p>:!visible?.length?<p>પસંદ કરેલા વિષયમાં પૂરતા સંગ્રહિત પુરાવા ધરાવતો સંકેત મળ્યો નથી.</p>:<div className="radar-grid">{visible.map(row=><article className="radar-card" key={row.articleId+':'+row.category}>
    <span className="change-tag">{labels[row.category]}</span>
-   <h3><a href={'#/article/'+row.articleId}>{row.title}</a></h3><p>{row.summary}</p>
+   <h2><a href={'#/article/'+row.articleId}>{row.title}</a></h2><p>{row.summary}</p>
    <small>મૂળ અહેવાલ: {date(row.sourceDate)}</small>
    <details><summary>આધારરૂપ દાવો</summary><p lang="en">{row.claim}</p><small>{row.claimKind==='confirmed_fact'?'સંગ્રહિત પુષ્ટિ થયેલો દાવો':'સ્ત્રોતનો અહેવાલ'}</small></details>
    <div className="change-links"><a href={'#/article/'+row.articleId}>સમાચાર વાંચો</a><a href={row.sourceUrl} target="_blank" rel="noopener noreferrer">{row.publisher} · મૂળ પુરાવો <ExternalLink size={13}/></a></div>

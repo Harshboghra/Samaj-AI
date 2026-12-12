@@ -17,6 +17,19 @@ begin
      or has_function_privilege('authenticated','public.samaj_claim_articles(bigint)','execute') then
     raise exception 'Private ingestion access is not restricted';
   end if;
+  if exists (
+    select 1 from (values ('anon'),('authenticated')) r(role_name)
+    where has_column_privilege(r.role_name,'public.news_articles','review_notes','select')
+       or has_column_privilege(r.role_name,'public.news_articles','reviewer_name','select')
+       or has_column_privilege(r.role_name,'public.news_articles','analysis_notes','select')
+       or has_column_privilege(r.role_name,'public.news_articles','quality_check','select')
+       or has_column_privilege(r.role_name,'public.news_sources','last_error','select')
+       or not has_column_privilege(r.role_name,'public.news_articles','title_gu','select')
+  ) then raise exception 'Unexpected public news column privileges'; end if;
+  insert into public.news_ingest_runs(status,completed_at) values ('idle',now());
+  if (public.samaj_refresh_status()->>'last_collection') is not null then
+    raise exception 'An idle run cannot refresh the collection timestamp';
+  end if;
   -- Definer RPCs are intentional editor entrypoints, not public grants.
   if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname like 'news_admin_%'

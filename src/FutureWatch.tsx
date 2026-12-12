@@ -22,7 +22,7 @@ export function FutureWatch({refresh}:{refresh:number}){
   {loading?<p role="status" className="muted">જાહેર તારીખો તપાસી રહ્યા છીએ…</p>:rows===null?<p role="status">આગામી ઘટનાઓ હાલ ચકાસી શકાઈ નથી.</p>:!rows.length?<p>હાલ સમીક્ષા કરેલી આગામી તારીખો ઉપલબ્ધ નથી.</p>:<ol className="change-list">
    {rows.map(event=><li key={event.article_id+':'+event.event_date}>
     <time className="future-date" dateTime={event.event_date}>{calendarDate(event.event_date)}</time>
-    <h3><a href={'#/article/'+event.article_id}>{event.title_gu}</a></h3>
+    <h2><a href={'#/article/'+event.article_id}>{event.title_gu}</a></h2>
     <p className="muted" lang="en">{event.claim_text}</p>
     <small>મૂળ અહેવાલ: {sourceDate(event.source_published_at)}</small>
     <div className="change-links"><a href={event.evidence_url} target="_blank" rel="noopener noreferrer">{event.publisher} · મૂળ જાહેરાત <ExternalLink size={13}/></a></div>

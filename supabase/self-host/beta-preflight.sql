@@ -8,6 +8,12 @@ with required_columns(table_name,column_name) as (
  ('news_articles','id'),('news_articles','title_gu'),('news_articles','description_gu'),
  ('news_articles','status'),('news_articles','published_at'),('news_articles','source_published_at'),
  ('news_articles','evidence_state'),('news_articles','main_topics'),('news_articles','duplicate_of'),
+ ('news_articles','intelligence'),('news_articles','source_id'),('news_articles','quality_check'),
+ ('news_articles','analysis_status'),('news_articles','analyzed_at'),('news_articles','auto_checked_at'),
+ ('news_articles','source_excerpt'),('news_articles','reviewed_at'),('news_articles','supply_chain_analysis'),
+ ('news_sources','name'),('news_sources','active'),('news_sources','homepage_url'),
+ ('news_sources','origin_group'),('news_sources','allowed_hosts'),('news_sources','source_kind'),
+ ('news_sources','independence_confirmed'),('news_sources','owned_entities'),
  ('news_articles','event_key'),('news_articles','content_fingerprint'),
  ('news_claim_evidence','article_id'),('news_claim_evidence','claim_index'),('news_claim_evidence','source_article_id'),
  ('news_claim_evidence','claim_text'),('news_claim_evidence','claim_kind'),('news_claim_evidence','quote'),
@@ -29,5 +35,9 @@ select
  to_regprocedure('public.samaj_developing_stories(bigint)') is null
  and to_regprocedure('public.samaj_story_candidates(bigint,integer)') is null
  and to_regprocedure('public.samaj_future_watch()') is null as no_beta_rpc_conflict,
- (select count(*)=2 and bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public' and c.relname in ('news_articles','news_claim_evidence')) as base_rls_enabled;
+ to_regprocedure('public.samaj_search(text,text,bigint,integer,integer)') is not null
+ and exists(select 1 from pg_constraint c where c.conrelid=to_regclass('public.news_ingest_runs')
+   and c.contype='c' and c.conname='news_ingest_runs_status_check')
+ and to_regprocedure('news_internal.invalidate_edited_draft()') is null as release_dependencies,
+ (select count(*)=4 and bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public' and c.relname in ('news_articles','news_claim_evidence','news_sources','news_ingest_runs')) as base_rls_enabled;

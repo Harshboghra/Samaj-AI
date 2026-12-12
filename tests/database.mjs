@@ -13,7 +13,7 @@ grant all on all tables in schema public to service_role;grant usage,select on a
 // A legacy corpus larger than the former browser-side 100-row limit.
 await db.exec(`insert into news_articles(original_url,original_title,category,title_gu,description_gu,status,publication_mode,verification_status,analysis_status,auto_checked_at,published_at,source_published_at,source_excerpt)
 select 'https://example.org/archive/'||i,case when i=120 then 'TargetBeyondFirstHundred' else 'Archive story '||i end,'Global','જૂનો સ્ત્રોત આધારિત અહેવાલ','ગૂગલે એક જાહેરાત કરી હતી.','published','automatic','single_source','review',now(),now()-interval '1 year',now()-interval '1 year','Legacy source excerpt retained' from generate_series(1,120)i;`);
-await db.exec('create table public.news_analysis_runs(id bigint generated always as identity,created_at timestamptz default now(),status text);create table public.news_ingest_runs(id bigint generated always as identity,completed_at timestamptz,status text)');
+await db.exec('create table public.news_analysis_runs(id bigint generated always as identity,created_at timestamptz default now(),status text);create table public.news_ingest_runs(id bigint generated always as identity,completed_at timestamptz,status text check(status in (\'running\',\'success\',\'partial\',\'failed\')))');
 try{await db.exec(fs.readFileSync(root+'20261029081720_news_intelligence_v11.sql','utf8'));}catch(e){console.error('MIGRATION ERROR',e.message,e.position);process.exit(1)}
 await db.exec(fs.readFileSync(root+'20261030104339_news_intelligence_operations.sql','utf8'));
 await db.exec(fs.readFileSync(root+'20261030105804_news_intelligence_search_history.sql','utf8'));
@@ -235,6 +235,33 @@ console.log('PASS additive story migration on complete schema; no story seeded a
 await db.exec(fs.readFileSync(root+'20261209072400_news_future_watch.sql','utf8'));
 assert.equal((await db.query('select count(*)::int n from news_future_events')).rows[0].n,0);
 console.log('PASS additive empty Future Watch migration on complete schema');
+await db.exec(fs.readFileSync(root+'20261212075436_news_public_columns.sql','utf8'));
+for(const role of ['anon','authenticated']){
+ await db.exec('set role '+role);
+ for(const name of ['reviewer_name','review_notes','analysis_notes','quality_check','analysis_lease','queue_reason']){
+  await assert.rejects(db.query('select '+name+' from news_articles'),{code:'42501'});
+ }
+ await assert.rejects(db.query('select last_error from news_sources'),{code:'42501'});
+ const result=(await db.query("select samaj_search('ગૂગલ') x")).rows[0].x;
+ assert.equal(result.total,120);
+ assert.equal(result.articles.length,20);
+ assert.equal(Object.hasOwn(result.articles[0],'review_notes'),false);
+ assert.equal((await db.query('select a.title_gu,s.name from news_articles a left join news_sources s on s.id=a.source_id where a.id=$1',[id])).rows.length,1);
+ await db.query('select samaj_article_history($1),samaj_future_watch(),samaj_developing_stories($1)',[id]);
+ await db.exec('reset role');
+}
+await db.exec("begin; insert into news_ingest_runs(status,completed_at) values('idle',now())");
+assert.equal((await db.query('select samaj_refresh_status() x')).rows[0].x.last_collection,null);
+await db.query("update news_articles set status='draft' where id=$1",[id]);
+await db.exec("savepoint before_notes");
+await db.query("update news_articles set review_notes='Synthetic request for corrections' where id=$1",[id]);
+assert.equal((await db.query('select quality_check from news_articles where id=$1',[id])).rows[0].quality_check,null);
+await db.exec("rollback to before_notes");
+await db.query("update news_articles set description_gu=description_gu||' પરીક્ષણ' where id=$1",[id]);
+assert.equal((await db.query('select quality_check from news_articles where id=$1',[id])).rows[0].quality_check,null);
+assert.equal(await ok(),false);
+await db.exec('rollback');
+console.log('PASS restricted public columns, search and history, idle collector and edited draft revalidation');
 // Exercise the release migration on the fully upgraded schema with matched, retained quotes.
 await db.exec('begin');
 const retained='Fixture Lab publishes a test report on training methods.';

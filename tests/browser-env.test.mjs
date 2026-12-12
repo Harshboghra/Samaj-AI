@@ -39,6 +39,12 @@ test('only main can build on Pages until preview isolation is established', () =
   }
 });
 
+test('configured archives cannot skip the target checks', () => {
+  assert.doesNotThrow(() => validateReleaseTarget({SAMAJ_RELEASE_BUILD:'1'},{}));
+  assert.doesNotThrow(() => validateReleaseTarget({},env()));
+  assert.throws(() => validateReleaseTarget({SAMAJ_RELEASE_BUILD:'1'},env()), /explicit backend target/);
+});
+
 test('targeted release packaging requires explicitly separate staging and production origins', () => {
   const prod = 'https://production.example.invalid';
   const staging = {SAMAJ_RELEASE_TARGET:'staging',SAMAJ_RELEASE_BUILD:'1',SAMAJ_EXPECTED_SUPABASE_ORIGIN:url,SAMAJ_PRODUCTION_SUPABASE_ORIGIN:prod};

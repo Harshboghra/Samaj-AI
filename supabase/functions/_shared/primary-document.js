@@ -1,3 +1,4 @@
+import {canonicalUrl} from './intelligence.js';
 import {decodeHtmlEntities} from './pipeline.js';
 // Fetch only configured official hosts. Bound redirects, time, size and retained excerpt.
 export function primaryExcerpt(html){
@@ -43,4 +44,18 @@ export async function fetchPrimaryExcerpt(url,hosts,fetcher=fetch){
  const bytes=new Uint8Array(size);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length;}
  const charset=res.headers.get('content-type')?.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]||new TextDecoder().decode(bytes.slice(0,1024)).match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]||'utf-8';
  const excerpt=primaryExcerpt(new TextDecoder(charset).decode(bytes));if(excerpt.length<45)throw Error('official_insufficient_text');return excerpt;
+}
+
+// A shared headline can describe distinct documents. Only update an existing
+// row if the catalog source and canonical URL both match.
+export function retainedDocument(rows,sourceId,url,fingerprint){
+ for(const row of rows){
+  if(row.source_id!==sourceId)continue;
+  try{
+   if(canonicalUrl(row.original_url)===url)return {kind:'same',row};
+  }catch{continue}
+ }
+ if(rows.some(row=>row.original_url===url||
+    (row.source_id===sourceId&&row.content_fingerprint===fingerprint)))return {kind:'duplicate'};
+ return {kind:'new'};
 }

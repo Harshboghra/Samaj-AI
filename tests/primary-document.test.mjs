@@ -12,3 +12,15 @@ test('official text decodes numeric entities and removes government banner boile
  const html='<p>Official websites use .gov A .gov website belongs to an official government organization in the United States.</p><p>'+fact+'</p>';
  assert.equal(primaryExcerpt(html),fact.replace('&ndash;','–'));
 });
+
+import {retainedDocument} from '../supabase/functions/_shared/primary-document.js';
+test('corrections keep the same source and URL, even for a repeated headline',()=>{
+ const url='https://fixture.invalid/report';
+ const row={source_id:3,original_url:url,content_fingerprint:'same'};
+ const other={...row,original_url:url+'-other'};
+ assert.equal(retainedDocument([other],3,url,'changed').kind,'new');
+ assert.equal(retainedDocument([other],3,url,'same').kind,'duplicate');
+ assert.equal(retainedDocument([row],4,url,'changed').kind,'duplicate');
+ const legacy={...row,original_url:url+'?utm_source=feed#top'};
+ assert.deepEqual(retainedDocument([other,legacy],3,url,'changed'),{kind:'same',row:legacy});
+});

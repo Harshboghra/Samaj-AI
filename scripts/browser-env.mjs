@@ -41,7 +41,12 @@ export function validatePagesBranch(env) {
 // configuration guard, not proof of provider/account isolation.
 export function validateReleaseTarget(env, browserEnv) {
   const target = env.SAMAJ_RELEASE_TARGET;
-  if (target === undefined) return; // Existing credential-free CI remains possible.
+  if (target === undefined) {
+    if (env.SAMAJ_RELEASE_BUILD === '1' && (browserEnv.VITE_SUPABASE_URL || browserEnv.VITE_SUPABASE_PUBLISHABLE_KEY)) {
+      throw new Error('Configured release packaging requires an explicit backend target');
+    }
+    return; // Credential-free CI and ordinary local development.
+  }
   if (!['staging','production'].includes(target) || env.SAMAJ_RELEASE_BUILD !== '1') {
     throw new Error('Release target requires the corresponding-source release build');
   }

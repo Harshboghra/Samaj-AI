@@ -37,3 +37,11 @@ test('one document with different origin labels or one normalized origin cannot 
   assert.equal(reviewClaims(article('confirmed_fact',[first,{...first,...extra}]),now)[0].state,'unavailable');
  }
 });
+
+test('an attributed report without a primary source also needs both independent documents',()=>{
+ const first=row({source_type:'independent'});
+ const copy={...first,origin_group:'other',evidence_url:first.evidence_url+'?utm_source=duplicate'};
+ for(const rows of [[first],[first,copy]]){
+  assert.equal(reviewClaims(article('attributed_report',rows),now)[0].state,'unavailable');
+ }
+});

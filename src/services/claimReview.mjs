@@ -21,7 +21,7 @@ export function reviewClaims(article,now=Date.now()){
   const independent=sources.filter(s=>s.type==='independent');
   // A single publisher's own announcement never becomes an independently confirmed fact.
   const state=claim.kind==='confirmed_fact'&&hasIndependentOrigins(independent)?'corroborated':
-    claim.kind==='attributed_report'&&sources.length?'attributed':'unavailable';
+    claim.kind==='attributed_report'&&(sources.some(s=>s.type==='primary')||hasIndependentOrigins(independent))?'attributed':'unavailable';
   return {index,state,text:state==='unavailable'?null:claim.text,sources:state==='unavailable'?[]:sources};
  });
 }

@@ -123,6 +123,7 @@
     "supabase/migrations/20261209072300_news_developing_stories.sql",
     "supabase/migrations/20261209072400_news_future_watch.sql",
     "supabase/migrations/20261209140000_news_independent_evidence.sql",
+    "supabase/migrations/20261212075436_news_public_columns.sql",
     "supabase/self-host/beta-preflight.sql",
     "supabase/self-host/bootstrap.sql",
     "supabase/self-host/config.json",

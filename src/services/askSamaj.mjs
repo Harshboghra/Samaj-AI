@@ -44,6 +44,16 @@ export async function findNewsAnswers(question,{search,article,signal,now=Date.n
   for(const id of ids)hits.set(id,(hits.get(id)||0)+1);
  }
  const candidates=[...hits].filter(([,count])=>count===terms.length).map(([id])=>id).slice(0,6);
+ return refreshNewsAnswers(question,candidates,{article,signal,now});
+}
+
+// Revalidate only the IDs already shown. Never replay the user's search on a timer.
+export async function refreshNewsAnswers(question,ids,{article,signal,now=Date.now()}){
+ const terms=questionTerms(question);
+ if(!terms.length||!Number.isFinite(now))return {state:'invalid',answers:[]};
+ const candidates=[...new Set(ids)].filter(id=>Number.isSafeInteger(id)&&id>0).slice(0,6);
+ const checkAbort=()=>{if(signal?.aborted)throw Object.assign(new Error('Cancelled'),{name:'AbortError'})};
+ checkAbort();
  const fetched=await Promise.all(candidates.map(id=>article(id,signal)));
  checkAbort();
  const answers=fetched.map((a,i)=>a?.id===candidates[i]?matchingArticle(a,terms,now):null).filter(Boolean)

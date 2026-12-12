@@ -57,8 +57,9 @@ def fresh_snapshot(source, revision, destination, manifest):
 
 def verify_build(repo):
     # No production credentials are needed by these commands; keep provider settings out of the child environment.
-    env = {k: v for k, v in isolated_env().items() if k in ('PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'CI', 'SYSTEMROOT', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY') or k.startswith('LC_')}
-    for cmd in (['npm', 'ci'], ['npm', 'test'], ['npm', 'run', 'test:db'], ['npm', 'run', 'typecheck'], ['npm', 'run', 'build:release']):
+    env = {k: v for k, v in isolated_env().items() if k in ('PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'CI', 'SYSTEMROOT', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'SAMAJ_SOURCE_ARCHIVES') or k.startswith('LC_')}
+    for cmd in (['npm', 'ci'], ['npm', 'test'], ['npm', 'run', 'test:db'], ['npm', 'run', 'typecheck'], ['npm', 'run', 'build:release'],
+                ['python3', '-B', 'scripts/verify-pages-release.py']):
         subprocess.run(cmd, cwd=repo, env=env, check=True)
     for name in ('samaj-news-analyze', 'samaj-news-ingest'):
         cwd = repo / 'supabase' / 'functions' / name

@@ -33,6 +33,18 @@ const privateCandidate=await fetch(origin.origin+'/rest/v1/rpc/samaj_story_candi
  method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({p_article:1,p_limit:10})});
 assert.ok([401,403,404].includes(privateCandidate.status),'Private candidate RPC unexpectedly reachable');
 console.log('PASS public beta REST routes on empty database and private candidate denial');
+async function checkPublicColumns(db) {
+ for (const [table,column] of [['news_articles','review_notes'],['news_articles','reviewer_name'],
+    ['news_articles','analysis_notes'],['news_articles','quality_check'],['news_sources','last_error']]) {
+  const {error}=await db.from(table).select(column).limit(1);
+  assert.equal(error?.code,'42501','Private column readable or unexpected response: '+column);
+ }
+ const {error}=await db.from('news_articles').select('id,title_gu,news_sources(name),news_connections(category)').limit(1);
+ assert.equal(error,null);
+ assert.deepEqual((await db.rpc('samaj_article_history',{p_article:1})).data,[]);
+ assert.equal((await db.rpc('samaj_search',{p_query:'તાલીમ'})).data?.total,0);
+}
+await checkPublicColumns(anon);
 const accounts = [];
 for (let i = 0; i < 2; i++) {
   const db = client();
@@ -47,6 +59,8 @@ for (let i = 0; i < 2; i++) {
   accounts.push({db, id});
 }
 const [owner, other] = accounts;
+await checkPublicColumns(owner.db);
+console.log('PASS public column boundaries and embedded reads for both browser roles');
 assert.equal((await owner.db.from('news_admin_access_requests').insert({user_id:owner.id})).error, null);
 assert.deepEqual((await owner.db.from('news_admin_access_requests').select('user_id,status')).data, [
   {user_id:owner.id, status:'pending'},

@@ -27,7 +27,7 @@ export function WorldRadar({refresh}:{refresh:number}){
   <div className="radar-grid">{RADAR_TOPICS.map(topic=>{
    const card=cards?.find(t=>t.slug===topic.slug)
    return <article className="radar-card" key={topic.slug}>
-    <h3><a href={'#/topic/'+topic.slug}>{topic.name} <ArrowRight size={15}/></a></h3>
+    <h2><a href={'#/topic/'+topic.slug}>{topic.name} <ArrowRight size={15}/></a></h2>
     {!card?<p className="muted">તપાસ ચાલુ છે…</p>:card.state==='ready'?<>
      <span className="change-tag">{card.olderSnapshot?'આવૃત્તિ 48 કલાકથી જૂની છે':'તાજેતરની ઉપલબ્ધ આવૃત્તિ'}</span>
      <p>{card.latestEntry.summary}</p>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {questionTerms,findNewsAnswers} from '../src/services/askSamaj.mjs';
+import {questionTerms,findNewsAnswers,refreshNewsAnswers} from '../src/services/askSamaj.mjs';
 const now=Date.parse('2026-01-10T00:00:00Z');
 const claim='NVIDIA announced new AI developer tools.';
 const fixture=(id=1,extra={})=>({id,title_gu:'NVIDIA AI સમાચાર',description_gu:'નવી ટેકનોલોજી અંગે જાહેરાત.',original_title:'NVIDIA announces AI tools',original_url:'https://example.invalid/'+id,source_published_at:'2026-01-08T00:00:00Z',published_at:'2026-01-09T00:00:00Z',evidence_state:'primary_document',intelligence:{claims:[{text:claim,kind:'attributed_report'}]},news_claim_evidence:[{claim_index:0,claim_text:claim,claim_kind:'attributed_report',quote:claim,publisher:'Fixture',origin_group:'fixture',source_type:'primary',evidence_url:'https://example.invalid/evidence',checked_at:'2026-01-09T00:00:00Z'}],...extra});
@@ -34,4 +34,12 @@ test('bounded requests and no query on invalid input',async()=>{
 test('API failure and abort are not treated as no evidence',async()=>{
  await assert.rejects(run('NVIDIA',{search:async()=>{throw Error('unavailable')}}),/unavailable/);
  const c=new AbortController();c.abort();await assert.rejects(run('NVIDIA',{signal:c.signal}),/Cancelled/);
+});
+test('revalidation checks existing IDs once and drops withdrawn and mismatched results',async()=>{
+ const ids=[];
+ const article=async id=>{ids.push(id);return id===2?null:fixture(id===3?4:id)};
+ const result=await refreshNewsAnswers('AI',[1,1,2,3],{article,now});
+ assert.deepEqual(ids,[1,2,3]);
+ assert.deepEqual(result.answers.map(a=>a.articleId),[1]);
+ assert.equal((await refreshNewsAnswers('AI',[2],{article,now})).state,'empty');
 });
