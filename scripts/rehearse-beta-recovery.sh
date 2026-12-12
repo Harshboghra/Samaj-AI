@@ -26,8 +26,39 @@ chmod 600 "$dump"
 # Selected-table logical backup, not a full project backup.
 docker exec "$db" pg_dump -U postgres -d postgres -Fc --data-only --no-owner --no-privileges --table=public.news_articles > "$dump"
 [[ -s "$dump" ]]
-# Apply the four pending migrations in a single transaction.
-sql -1 -f "$root/migrations/20261209072300_news_developing_stories.sql" -f "$root/migrations/20261209072400_news_future_watch.sql" -f "$root/migrations/20261209140000_news_independent_evidence.sql" -f "$root/migrations/20261212075436_news_public_columns.sql"
+# A fault at any migration boundary must restore the *original* data,
+# publication gate, search, grants and schema. Never accept an unrelated error.
+files=(
+  20261209072300_news_developing_stories.sql
+  20261209072400_news_future_watch.sql
+  20261209140000_news_independent_evidence.sql
+  20261212075436_news_public_columns.sql
+)
+schema_snapshot(){
+  sql -qAtc "select md5(concat_ws('|',
+    pg_get_functiondef('news_internal.evidence_ok(public.news_articles)'::regprocedure),
+    pg_get_functiondef('public.samaj_search(text,text,bigint,integer,integer)'::regprocedure),
+    (select string_agg(to_jsonb(g)::text,',' order by to_jsonb(g)::text)
+     from information_schema.column_privileges g where table_schema='public' and table_name in ('news_articles','news_sources')),
+    (select string_agg(to_jsonb(s)::text,',' order by id) from public.news_sources s)))"
+}
+initial_schema=$(schema_snapshot)
+args=()
+for file in "${files[@]}"; do
+  args+=(-f "$root/migrations/$file")
+  if err=$(sql -q -1 "${args[@]}" -c 'select 1/0' 2>&1); then
+    echo 'Injected migration failure unexpectedly committed'; exit 1
+  fi
+  [[ "$err" == *'division by zero'* && "$(snapshot)" == "$before" ]]
+  [[ "$(schema_snapshot)" == "$initial_schema" && "$(sql -At -f "$root/self-host/beta-preflight.sql")" == "$expected" ]]
+  echo "PASS atomic rollback through $file"
+done
+sql -1 "${args[@]}"
+# Second application must stop at the first conflict. Never auto-repair history.
+after_schema=$(schema_snapshot)
+if err=$(sql -q -1 "${args[@]}" 2>&1); then exit 1; fi
+[[ "$err" == *'already exists'* && "$(schema_snapshot)" == "$after_schema" ]]
+echo 'PASS repeat migration refused without changes'
 [[ "$(snapshot)" == "$before" ]]
 [[ "$(sql -qAtc "set role anon; select count(*) from public.news_articles;")" == 0 ]]
 # Simulate loss of the synthetic fixture and restore the selected table.

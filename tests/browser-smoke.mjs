@@ -1,4 +1,6 @@
 // Disposable local browser only. No hosted URLs, accounts or provider credentials.
+import {rehearseRestore} from './isolated-restore.mjs';
+import {checkPreviousClient,workload} from './loopback-workload.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
@@ -102,6 +104,8 @@ try{
  // Seed authored evidence only after the real empty-state and denial checks.
  const sql=input=>execFileSync('docker',['exec','-i','supabase_db_samaj-local','psql','-X','-q','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input,stdio:['pipe','ignore','inherit']});
  sql("set samaj.test_environment='disposable-browser';\n"+readFileSync(new URL('./browser-fixtures.sql',import.meta.url),'utf8'));
+ await checkPreviousClient();
+ rehearseRestore();
  await send('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
  await route('','document.querySelectorAll(".story-card").length===2');
  await type('main .search input','તાલીમ');
@@ -188,6 +192,7 @@ try{
  await expect('location.pathname==="/" && document.querySelectorAll("nav a").length===11','return to news from license page');
  console.log('PASS Gujarati legal downloads, mobile target size and return navigation');
  assert.equal(exceptions.length,0,'Unhandled browser exceptions');
+ await workload();
  console.log('PASS populated local evidence, topic comparison, timeline, calendar retraction, opportunities, Ask, mobile focus and history');
  console.log('PASS Chromium local API navigation, mobile and desktop fit, retry, Ask clear, missing article and editor login');
 }finally{
