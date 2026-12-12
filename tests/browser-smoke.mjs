@@ -70,6 +70,10 @@ try{
  await click('.nav-toggle');
  await expect('document.querySelector(".nav-toggle").getAttribute("aria-expanded")==="true" && document.querySelector("nav").classList.contains("expanded") && document.querySelector("nav").scrollWidth<=document.querySelector("nav").clientWidth+1','mobile menu exposes all links');
  await fit();
+ await evaluate('document.querySelector("nav a").focus()')
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
+ await expect('document.activeElement===document.querySelector(".nav-toggle") && document.activeElement.getAttribute("aria-expanded")==="false"','Escape collapses menu and restores focus')
  await route('topic/ai-technology','!!document.querySelector(".topic-overview") && '+contains('હાલ વિશ્વસનીય overview'));
  await fit();
  await route('radar','document.querySelectorAll(".radar-card").length===6 && document.querySelector(".world-radar")?.getAttribute("aria-busy")==="false" && '+contains('હજી પ્રકાશિત પુરાવા આધારિત આવૃત્તિ નથી'));
@@ -107,7 +111,16 @@ try{
  await checkPreviousClient();
  rehearseRestore();
  await send('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
- await route('','document.querySelectorAll(".story-card").length===2');
+ await send('Network.setCacheDisabled',{cacheDisabled:true});
+ await send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:160000,uploadThroughput:80000});
+ await send('Page.navigate',{url:origin+'/?synthetic-slow'});
+ await expect('!!document.querySelector("main .loading[role=status]")','slow connection loading status');
+ await expect('document.querySelectorAll(".story-card").length===2','slow connection cards');
+ const timing=await evaluate('({cards:Math.round(performance.now()),fcp:Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime||0),resources:performance.getEntriesByType("resource").filter(r=>r.name.startsWith(location.origin+"/assets/")).length})');
+ console.log('MEASURE uncached Chromium 320px 150ms 160000Bps FCP_ms='+timing.fcp+' cards_observed_ms='+timing.cards+' initial_assets='+timing.resources);
+ await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ await send('Network.setCacheDisabled',{cacheDisabled:false});
+ await fit();
  await type('main .search input','તાલીમ');
  await expect(contains('“તાલીમ” માટે પરિણામો')+' && document.activeElement===document.querySelector("main .search input")','search retains keyboard focus');
  await fit();
@@ -120,8 +133,18 @@ try{
  await expect('!!document.querySelector(".chain-nodes [role=img][aria-label]")','relationship symbol has an accessible label');
  await expect('!!document.querySelector(".chain-edge") && '+contains('સંભાવના · પુષ્ટિ નથી'),'hypothesis labelled separately');
  await fit();
- await route('topic/ai-technology','!!document.querySelector(".topic-changes .change-list a")');
+ await send('Emulation.setDeviceMetricsOverride',{width:768,height:1024,deviceScaleFactor:1,mobile:true});
+ await fit();
+ await send('Network.setBlockedURLs',{urls:['*://127.0.0.1:54321/rest/v1/news_topic_versions*']});
+ await route('topic/ai-technology','!!document.querySelector(".snapshot-error button") && document.querySelectorAll(".story-card").length===2');
+ await fit();
+ await send('Network.setBlockedURLs',{urls:[]});
+ await click('.snapshot-error button');
+ await expect('!!document.querySelector(".topic-changes .change-list a") && document.querySelectorAll(".story-card").length===2','recover snapshots while list stays available');
+ await fit();
  await route('radar','!!document.querySelector(".radar-card .change-links") && document.querySelectorAll(".radar-card").length===6');
+ await fit();
+ await send('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
  await route('future','document.querySelector(".future-watch .change-links a")?.hostname==="fixture.invalid"');
  await fit();
  await route('opportunities','document.querySelectorAll(".opportunity-radar .radar-card").length===2');
@@ -171,6 +194,9 @@ try{
  sql("insert into public.news_admin_members(user_id) values ('"+userId+"'::uuid)");
  await login();
  await expect(contains('Review Queue')+' && !!document.querySelector(".admin-item")','authorized editor sees the test draft');
+ await evaluate('window.__previousDocument=true');
+ await send('Page.reload',{ignoreCache:true});
+ await expect('!window.__previousDocument && !!document.querySelector(".admin-item")','editor session restored after reload');
  await click('.admin-item');
  await expect(contains('Review Article #'),'editor can open fixture draft');
  await type('.admin-layout input[lang=gu]','સ્થાનિક પરીક્ષણ માટે સંપાદિત તાલીમનો અહેવાલ');
@@ -178,12 +204,14 @@ try{
  await click('.admin-layout section:nth-child(2) button');
  await expect(contains('Saved Gujarati changes.'),'editor saved synthetic change');
  sql("delete from public.news_admin_members where user_id='"+userId+"'::uuid");
- await click('.admin-layout section:first-child button');
+ await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+ await expect(contains('Access restricted'),'visibility revalidates revoked membership');
  await expect('!document.querySelector(".admin-item") && !'+contains('Review Article #'),'revoked access clears opened draft on refresh');
  await fit();
  await click('header button');
  await expect(contains('Editor Login')+' && !document.querySelector(".admin-item")','sign-out clears private workspace');
- console.log('PASS ordinary and editor browser sessions, real draft access and sign-out');
+ console.log('PASS ordinary and editor sessions, reload recovery, real draft access, revocation and sign-out');
+ console.log('PASS mobile, tablet and desktop, keyboard Escape, failed topic snapshots and isolated retry');
  await click('header a[href="/legal.html"]');
  await expect('location.pathname==="/legal.html" && document.documentElement.lang==="gu" && document.querySelectorAll("main a").length>=9','Gujarati legal downloads');
  await expect('Array.from(document.querySelectorAll("main a")).every(a=>a.getBoundingClientRect().height>=44)','legal links have usable touch targets');

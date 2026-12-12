@@ -41,6 +41,9 @@ export default function App(){
  },[])
  const [expanded,setExpanded]=useState(false)
  const [historyError,setHistoryError]=useState(false)
+ const [snapshotStatus,setSnapshotStatus]=useState<'loading'|'ready'|'error'>('loading')
+ const [snapshotRetry,setSnapshotRetry]=useState(0)
+ const menuButton=useRef<HTMLButtonElement>(null)
  const nav=useRef<HTMLElement>(null)
  const loadedPath=useRef<string|null>(null)
  const [,kind,id]=path.split('/'),topic=kind==='topic'?topics.find(t=>t.slug===id):undefined
@@ -63,10 +66,20 @@ export default function App(){
   document.title=name?name+' · સમજ AI':'સમજ AI · ગુજરાતી સમાચાર'
  },[validRoute,topic,sub,current,kind])
  useEffect(()=>{const t=setTimeout(()=>{setTerm(query.trim());setPage(0)},300);return()=>clearTimeout(t)},[query])
+ // Snapshots are optional. Keep the article list and retry independent.
+ useEffect(()=>{
+  setVersions([]);setSnapshotStatus('loading')
+  if(!validRoute||kind!=='topic')return
+  const c=new AbortController()
+  news.versions(id,c.signal).then(rows=>{
+   if(!c.signal.aborted){setVersions(rows);setSnapshotStatus('ready')}
+  }).catch(()=>{if(!c.signal.aborted)setSnapshotStatus('error')})
+  return()=>c.abort()
+ },[validRoute,kind,id,refresh,snapshotRetry])
  useEffect(()=>{
   const c=new AbortController();setLoading(true);setError('')
   // Revalidate rather than retaining a potentially withdrawn article or snapshot.
-  setCurrent(null);setSub(null);setVersions([]);setRelated([]);setHistoryError(false)
+  setCurrent(null);setSub(null);setRelated([]);setHistoryError(false)
   setData({articles:[],total:0,subtopics:[]})
   ;(async()=>{
    if(!validRoute||feature)return
@@ -79,15 +92,14 @@ export default function App(){
       .then(rows=>{if(!c.signal.aborted)setRelated(rows)})
       .catch(()=>{if(!c.signal.aborted)setHistoryError(true)})
    }else{
-    const [result,v,s]=await Promise.all([
+    const [result,s]=await Promise.all([
      news.search(term,kind==='topic'?id:null,kind==='subtopic'?Number(id):null,page,c.signal),
-     kind==='topic'?news.versions(id,c.signal):Promise.resolve([]),
      kind==='subtopic'?news.subtopic(Number(id),c.signal):Promise.resolve(null)
     ])
     if(!c.signal.aborted){
      if(page>0&&!result.articles.length&&page*20>=result.total){setPage(Math.max(0,Math.ceil(result.total/20)-1));return}
      if(kind==='subtopic'&&!s){setError('આ વિષય ઉપલબ્ધ નથી.');return}
-     setData(result);setVersions(v);setSub(s)
+     setData(result);setSub(s)
     }
    }
   })().catch(()=>{if(!c.signal.aborted)setError('માહિતી લોડ થઈ શકી નથી. કૃપા કરીને ફરી પ્રયત્ન કરો.')})
@@ -103,8 +115,10 @@ export default function App(){
  const indiaEvidence=current?.news_claim_evidence?.some(e=>/\bIndia(?:n)?\b|ભારત|ભારતીય/iu.test(e.quote))
  const indiaImpact=indiaEvidence&&/ભારત|ભારતીય|ઇન્ડિયા/u.test(current?.human_impact_gu||'')?current?.human_impact_gu:'આ અહેવાલ પરથી ભારત પરની ચોક્કસ અસર સ્થાપિત થતી નથી. તેના માટે પૂરતા પુરાવા ઉપલબ્ધ નથી.'
  return <div className="site"><a className="skip" href="#main-content" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>મુખ્ય માહિતી પર જાઓ</a><header className="site-header"><div className="header-inner"><a className="brand" href="#/"><span className="brand-mark">સ</span><span>સમજ <b>AI</b><small>દુનિયાના સમાચાર, સરળ ગુજરાતી સમજ</small></span></a><span className="header-note"><Globe2 size={16}/> વૈશ્વિક સમાચાર · ગુજરાતી</span></div></header>
- <div className="topic-nav">
- <button type="button" className="nav-toggle" aria-controls="page-links" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+ <div className="topic-nav" onKeyDown={e=>{
+  if(expanded&&e.key==='Escape'){e.preventDefault();setExpanded(false);menuButton.current?.focus()}
+ }}>
+ <button type="button" className="nav-toggle" ref={menuButton} aria-controls="page-links" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
   <Menu size={18} aria-hidden="true"/>{expanded?'ઓછું બતાવો':'બધાં પાનાં'}
  </button>
  <nav id="page-links" ref={nav} className={expanded?'expanded':''} aria-label="મુખ્ય નેવિગેશન અને છ વિષયો"><a href="#/" aria-current={!kind?'page':undefined}>બધા સમાચાર</a><a href="#/radar" aria-current={kind==='radar'?'page':undefined}>વર્લ્ડ રડાર</a><a href="#/future" aria-current={kind==='future'?'page':undefined}>આગામી ઘટનાઓ</a><a href="#/opportunities" aria-current={kind==='opportunities'?'page':undefined}>તકોના સંકેતો</a><a href="#/ask" aria-current={kind==='ask'?'page':undefined}>સમજ AIને પૂછો</a>{topics.map(t=><a key={t.slug} href={url('topic',t.slug)} aria-current={topic?.slug===t.slug?'page':undefined}>{t.name_gu}</a>)}</nav></div>
@@ -126,8 +140,10 @@ export default function App(){
  {related.length>0&&<section><h2>પહેલાં શું થયું? સંબંધિત સમાચાર</h2><p className="muted">દરેક અહેવાલ તેની મૂળ તારીખ પ્રમાણે વાંચો. જૂની માહિતી હાલની સ્થિતિનો પુરાવો નથી.</p><Cards articles={related} topics={topics}/></section>}
  </article>:<Empty>આ લેખ ઉપલબ્ધ નથી અથવા પ્રકાશનમાંથી પાછો ખેંચાયો છે.</Empty>:<>
  <div className="page-intro"><span className="eyebrow">{topic?'વિષયની સમજ':sub?'સમાચારમાંથી ઊભો થયેલો વિષય':'મહત્વના સમાચાર · સાચા સ્ત્રોત'}</span><h1>{topic?.name_gu||sub?.name_gu||'દુનિયામાં શું બદલાયું?'}</h1><p>{sub?.summary_gu||'શું થયું, પહેલાં શું હતું અને હવે શું બદલાયું — સરળ ગુજરાતી ભાષામાં, પુરાવા સાથે.'}</p></div>
- {topic&&<section className="topic-overview"><div className="section-title"><h2>હાલની સ્થિતિ અને બદલાવ</h2>{overview&&<small>આવૃત્તિ {overview.version}</small>}</div>{overview?<><p className="overview-lead">{overview.summary_gu}</p><span className="muted">છેલ્લો મહત્વનો ફેરફાર: {date(overview.created_at)}</span><details><summary>અગાઉની સ્થિતિ અને પુરાવાની સમયરેખા</summary><ol className="timeline">{overview.developments.map(d=><li key={d.article_id}><time>{date(d.source_date)}</time><a href={url('article',d.article_id)}>{d.summary}</a>{safeSource(d.source_url)&&<a className="source-link" href={safeSource(d.source_url)} target="_blank" rel="noopener noreferrer">મૂળ સ્ત્રોત ↗</a>}</li>)}</ol>{versions.length>1&&<div className="version-list"><h3>Overviewનો ઇતિહાસ</h3>{versions.slice(1).map(v=><details key={v.id}><summary>આવૃત્તિ {v.version} · {date(v.created_at)}</summary><p>{v.summary_gu}</p>{v.developments.map(d=><p key={d.article_id}><a href={url('article',d.article_id)}>{d.summary}</a></p>)}</details>)}</div>}</details></>:<p className="muted">હાલ વિશ્વસનીય overview બનાવવા પૂરતા ચકાસેલા પુરાવા ઉપલબ્ધ નથી. નીચેના અહેવાલો તેમની attribution સાથે વાંચી શકો છો.</p>}</section>}
- {topic&&<Suspense fallback={<p role="status">વિષયના ફેરફાર લોડ થઈ રહ્યા છે…</p>}><TopicChanges versions={versions} topic={topic.slug}/></Suspense>}
+ {topic&&snapshotStatus==='loading'&&<p role="status">વિષયની સમયરેખા લોડ થઈ રહી છે…</p>}
+ {topic&&snapshotStatus==='error'&&<div className="snapshot-error"><p role="status">સમયરેખા હાલ ઉપલબ્ધ નથી. નીચેના અહેવાલો વાંચી શકો છો.</p><button onClick={()=>setSnapshotRetry(v=>v+1)}>સમયરેખા ફરી મેળવો</button></div>}
+ {topic&&snapshotStatus==='ready'&&<section className="topic-overview"><div className="section-title"><h2>હાલની સ્થિતિ અને બદલાવ</h2>{overview&&<small>આવૃત્તિ {overview.version}</small>}</div>{overview?<><p className="overview-lead">{overview.summary_gu}</p><span className="muted">છેલ્લો મહત્વનો ફેરફાર: {date(overview.created_at)}</span><details><summary>અગાઉની સ્થિતિ અને પુરાવાની સમયરેખા</summary><ol className="timeline">{overview.developments.map(d=><li key={d.article_id}><time>{date(d.source_date)}</time><a href={url('article',d.article_id)}>{d.summary}</a>{safeSource(d.source_url)&&<a className="source-link" href={safeSource(d.source_url)} target="_blank" rel="noopener noreferrer">મૂળ સ્ત્રોત ↗</a>}</li>)}</ol>{versions.length>1&&<div className="version-list"><h3>Overviewનો ઇતિહાસ</h3>{versions.slice(1).map(v=><details key={v.id}><summary>આવૃત્તિ {v.version} · {date(v.created_at)}</summary><p>{v.summary_gu}</p>{v.developments.map(d=><p key={d.article_id}><a href={url('article',d.article_id)}>{d.summary}</a></p>)}</details>)}</div>}</details></>:<p className="muted">હાલ વિશ્વસનીય overview બનાવવા પૂરતા ચકાસેલા પુરાવા ઉપલબ્ધ નથી. નીચેના અહેવાલો તેમની attribution સાથે વાંચી શકો છો.</p>}</section>}
+ {topic&&snapshotStatus==='ready'&&<Suspense fallback={<p role="status">વિષયના ફેરફાર લોડ થઈ રહ્યા છે…</p>}><TopicChanges versions={versions} topic={topic.slug}/></Suspense>}
  {data.subtopics.length>0&&<section className="subtopic-section"><h2>{term?'મળતા વિષયો':'સમાચારમાંથી ઊભા થતા વિષયો'}</h2><div className="subtopic-grid">{data.subtopics.map(s=><a href={url('subtopic',s.id)} key={s.id}><span>{s.name_gu}</span><ArrowRight size={17}/></a>)}</div></section>}
  <div className="section-title"><h2>{term?`“${term}” માટે પરિણામો`:'તાજેતરના મહત્વના સમાચાર'}</h2><span role="status">{data.total} લેખ</span></div>
  {data.articles.length?<Cards articles={data.articles} topics={topics}/>:<Empty>{term?'આ શોધ માટે વિશ્વસનીય પ્રકાશિત સમાચાર મળ્યા નથી. બીજો શબ્દ અજમાવો.':'આ વિષયમાં યોગ્ય સમાચાર હજી ઉપલબ્ધ નથી. નવા પુરાવા મળતાં અહીં અપડેટ થશે.'}</Empty>}

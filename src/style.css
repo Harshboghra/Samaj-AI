@@ -57,3 +57,16 @@ html{scroll-padding-top:88px}
  .freshness{padding:12px;margin-bottom:16px}
  .search-form{margin:16px 0}
 }
+
+.brand small,.card-meta time,.timeline time,.evidence-label,.tags a{font-size:12px;line-height:1.65}
+.tags a{display:inline-flex;align-items:center;min-height:32px}
+.snapshot-error{overflow-wrap:anywhere;margin:16px 0}
+.snapshot-error button{min-height:44px;border:1px solid #42635f;border-radius:8px;background:#162d30;color:#c6ffe9;padding:8px 12px}
+@media(max-width:800px){
+ .tags a{min-height:44px}
+ .topic-nav nav.expanded{max-height:60vh;overflow-y:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ html,.topic-nav nav{scroll-behavior:auto}
+ .loading,.loading::before,.loading::after{animation:none}
+}

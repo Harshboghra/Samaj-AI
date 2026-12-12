@@ -108,3 +108,19 @@ test('missing switches, staging and an unbound Worker never call a provider',asy
   assert.equal(result.status,503);assert.equal(calls.length,0);
  }
 });
+
+test('Worker withholds Gujarati copy when the translation audit fails independently',async()=>{
+ const {env,calls}=environment();
+ const run=env.AI.run;
+ env.AI.run=async(...args)=>{
+  const answer=await run(...args);
+  if(calls.length===4)answer.response.gujaratiAccurate=false;
+  return answer;
+ };
+ const response=await worker.fetch(request(),env);
+ const result=await response.json();
+ assert.equal(calls.length,4);
+ assert.equal(response.status,422);
+ assert.equal(result.error,'quality_rejected');
+ assert.equal(result.draft,undefined);
+});
